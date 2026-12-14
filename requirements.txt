@@ -1,0 +1,7 @@
+pypdf
+pytest
+-e .
+fonttools
+sentence-transformers
+numpy
+faiss-cpu
