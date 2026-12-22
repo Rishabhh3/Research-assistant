@@ -1,10 +1,9 @@
 import json
 import sys
 from pathlib import Path
+from tools.embed import load_model
 
 import numpy as np
-
-from embed import load_model
 
 
 def search_papers(question, top_k=5):
