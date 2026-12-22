@@ -3,3 +3,10 @@ data/
 papers/*.pdf
 __pycache__/
 *.egg-info/
+CLAUDE.md
+papers/
+index/
+results/
+.env
+.venv/
+__pycache__/

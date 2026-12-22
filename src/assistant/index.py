@@ -34,6 +34,10 @@ class PaperIndex:
         self.faiss_index = faiss_index
         self.embedder = embedder
 
+    '''@classmethod means you call it on the class, not on an object:
+          PaperIndex.build(...). Python passes the class itself in as cls,
+            so here cls is just PaperIndex. We need that because no PaperIndex object exists yet. 
+        This method is what creates one.'''
     @classmethod
     def build(cls, chunks, embedder):
         if not chunks:
@@ -48,12 +52,14 @@ class PaperIndex:
         return [(float(s), self.chunks[i])
                 for s, i in zip(scores[0], ids[0]) if i != -1]
 
+    # saves it in json format in disk 
     def save(self, folder: Path):
         folder.mkdir(parents=True, exist_ok=True)
         faiss.write_index(self.faiss_index, str(folder / "vectors.faiss"))
         data = [asdict(c) for c in self.chunks]
         (folder / "chunks.json").write_text(json.dumps(data), encoding="utf-8")
 
+    # loads it from disk, from json to chunks again and vector.faiss to faiss_index
     @classmethod
     def load(cls, folder: Path, embedder):
         faiss_index = faiss.read_index(str(folder / "vectors.faiss"))
