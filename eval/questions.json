@@ -1,0 +1,18 @@
+[
+  {"question": "How much memory does the KV cache of one token need for OPT-13B?",
+   "must_say": ["800"], "paper": "vLLM", "pages": [4]},
+  {"question": "What is the default block size in vLLM?",
+   "must_say": ["16"], "paper": "vLLM", "pages": [12]},
+  {"question": "Which scheduling policy does vLLM use for requests?",
+   "must_say": ["first-come"], "paper": "vLLM", "pages": [8]},
+  {"question": "What two ways can vLLM recover an evicted KV cache block?",
+   "must_say": ["swap", "recomput"], "paper": "vLLM", "pages": [8, 13]},
+  {"question": "Up to how many times higher request rates can vLLM sustain than FasterTransformer?",
+   "must_say": ["22"], "paper": "vLLM", "pages": [11]},
+  {"question": "What is the downside of a larger KV block size in vLLM?",
+   "must_say": ["fragmentation"], "paper": "vLLM", "pages": [6, 12]},
+  {"question": "How fast does vLLM run on an Apple M4 chip?",
+   "must_say": [], "paper": null, "pages": []},
+  {"question": "What accuracy does vLLM get on ImageNet?",
+   "must_say": [], "paper": null, "pages": []}
+]
