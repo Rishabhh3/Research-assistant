@@ -5,3 +5,4 @@ fonttools
 sentence-transformers
 numpy
 faiss-cpu
+fastembed
