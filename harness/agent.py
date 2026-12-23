@@ -61,6 +61,8 @@ def run_agent(question, use_graph=False):
     system = SYSTEM + GRAPH_TOOL if use_graph else SYSTEM
     history = f"Question: {question}"
     for step in range(MAX_STEPS):
+        if step == MAX_STEPS - 1:
+            history += "\n\nThis is your last step. Give your answer now, using what you have found."
         reply = read_reply(ask_model(history, system=system))
         if "answer" in reply:
             return reply
