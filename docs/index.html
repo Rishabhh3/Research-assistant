@@ -17,7 +17,7 @@
 <div>
 <h1>Ask a stack of memory papers. Get the page to check.</h1>
 <p>A command-line assistant that answers questions over 12 papers on memory for large language models. Answers name the paper and page they came from. If the papers don't contain the answer, it is told to say so.</p>
-<nav aria-label="Page sections"><a href="#results">Results</a><a href="#how">How it works</a><a href="#lessons">Lessons</a><a href="#papers">Papers</a><a href="#status">Status</a><a href="why.html">Why it's built this way</a></nav>
+<nav aria-label="Page sections"><a href="#results">Results</a><a href="#how">How it works</a><a href="#lessons">Lessons</a><a href="#papers">Papers</a><a href="#status">Status</a><a href="how.html">Full walkthrough</a><a href="why.html">Why it's built this way</a></nav>
 </div>
 <figure>
 <div class="controls" id="controls" hidden>
@@ -69,7 +69,7 @@
 </div></section>
 <section id="how" class="how"><div class="in">
 <h2>The model picks the next step. Plain Python runs it.</h2>
-<p class="lede">Each choice, its reason and what it cost are on <a href="why.html">Why it's built this way</a>.</p>
+<p class="lede">Each choice, its reason and what it cost are on <a href="why.html">Why it's built this way</a>. The <a href="how.html">full walkthrough</a> follows one real question through the code.</p>
 <ol class="flow" id="flow">
 <li data-part="question"><h3>Question</h3><p>Typed in the terminal.</p></li>
 <li data-part="loop"><h3>Agent loop, at most five steps</h3><p>Claude asks for one tool at a time. The Python code runs the tool, sends back the result, and repeats until Claude can answer.</p>
