@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Memory paper assistant</title>
+<meta name="description" content="A command-line assistant that answers questions over computer-architecture papers and names the paper and page behind each answer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
+</head>
+<body>
+<header><div class="in">
+<div>
+<h1>Ask a stack of memory papers. Get the page to check.</h1>
+<p>A command-line assistant that answers questions over 12 papers on memory for large language models. Answers name the paper and page they came from. If the papers don't contain the answer, it is told to say so.</p>
+<nav aria-label="Page sections"><a href="#results">Results</a><a href="#how">How it works</a><a href="#lessons">Lessons</a><a href="#papers">Papers</a><a href="#status">Status</a></nav>
+</div>
+<figure>
+<div class="controls" id="controls" hidden>
+<label for="question">Pick a test question</label>
+<select id="question"></select>
+<fieldset><legend>Answered with</legend>
+<label><input type="radio" name="mode" value="search" id="mode-search"> <span>Search only</span></label>
+<label><input type="radio" name="mode" value="graph" id="mode-graph" checked> <span>With graph</span></label>
+</fieldset>
+</div>
+<svg id="stack" viewBox="8 0 556 566" role="group" aria-label="Twelve papers drawn as a twelve-layer memory stack">
+<g class="base"><polygon class="t" points="186,446 318,490 186,534 54,490"/><polygon class="l" points="54,490 186,534 186,551 54,507"/><polygon class="r" points="318,490 186,534 186,551 318,507"/></g>
+<g class="slab cited" data-paper="HBF endurance"><polygon class="t" points="186,406 318,450 186,494 54,450"/><polygon class="l" points="54,450 186,494 186,511 54,467"/><polygon class="r" points="318,450 186,494 186,511 318,467"/></g>
+<g class="slab" data-paper="Characterizing HBF"><polygon class="t" points="186,370 318,414 186,458 54,414"/><polygon class="l" points="54,414 186,458 186,475 54,431"/><polygon class="r" points="318,414 186,458 186,475 318,431"/></g>
+<g class="slab" data-paper="HBF Sucks?"><polygon class="t" points="186,334 318,378 186,422 54,378"/><polygon class="l" points="54,378 186,422 186,439 54,395"/><polygon class="r" points="318,378 186,422 186,439 318,395"/></g>
+<g class="slab cited" data-paper="Exploring HBF"><polygon class="t" points="186,298 318,342 186,386 54,342"/><polygon class="l" points="54,342 186,386 186,403 54,359"/><polygon class="r" points="318,342 186,386 186,403 318,359"/></g>
+<g class="slab" data-paper="Managed-Retention"><polygon class="t" points="186,262 318,306 186,350 54,306"/><polygon class="l" points="54,306 186,350 186,367 54,323"/><polygon class="r" points="318,306 186,350 186,367 318,323"/></g>
+<g class="slab" data-paper="H3"><polygon class="t" points="186,226 318,270 186,314 54,270"/><polygon class="l" points="54,270 186,314 186,331 54,287"/><polygon class="r" points="318,270 186,314 186,331 318,287"/></g>
+<g class="slab" data-paper="FlexGen"><polygon class="t" points="186,190 318,234 186,278 54,234"/><polygon class="l" points="54,234 186,278 186,295 54,251"/><polygon class="r" points="318,234 186,278 186,295 318,251"/></g>
+<g class="slab" data-paper="vLLM"><polygon class="t" points="186,154 318,198 186,242 54,198"/><polygon class="l" points="54,198 186,242 186,259 54,215"/><polygon class="r" points="318,198 186,242 186,259 318,215"/></g>
+<g class="slab" data-paper="RIHA"><polygon class="t" points="186,118 318,162 186,206 54,162"/><polygon class="l" points="54,162 186,206 186,223 54,179"/><polygon class="r" points="318,162 186,206 186,223 318,179"/></g>
+<g class="slab" data-paper="InstInfer"><polygon class="t" points="186,82 318,126 186,170 54,126"/><polygon class="l" points="54,126 186,170 186,187 54,143"/><polygon class="r" points="318,126 186,170 186,187 318,143"/></g>
+<g class="slab" data-paper="Mooncake"><polygon class="t" points="186,46 318,90 186,134 54,90"/><polygon class="l" points="54,90 186,134 186,151 54,107"/><polygon class="r" points="318,90 186,134 186,151 318,107"/></g>
+<g class="slab cited" data-paper="Tutti"><polygon class="t" points="186,10 318,54 186,98 54,54"/><polygon class="l" points="54,54 186,98 186,115 54,71"/><polygon class="r" points="318,54 186,98 186,115 318,71"/></g>
+<g class="label cited" data-paper="Tutti"><rect x="286" y="44" width="278" height="36"/><path d="M322 62H336"/><text class="mark" x="308" y="68">✓</text><text x="342" y="68">Tutti</text></g>
+<g class="label" data-paper="Mooncake"><rect x="286" y="80" width="278" height="36"/><path d="M322 98H336"/><text class="mark" x="308" y="104"></text><text x="342" y="104">Mooncake</text></g>
+<g class="label" data-paper="InstInfer"><rect x="286" y="116" width="278" height="36"/><path d="M322 134H336"/><text class="mark" x="308" y="140"></text><text x="342" y="140">InstInfer</text></g>
+<g class="label" data-paper="RIHA"><rect x="286" y="152" width="278" height="36"/><path d="M322 170H336"/><text class="mark" x="308" y="176"></text><text x="342" y="176">RIHA</text></g>
+<g class="label" data-paper="vLLM"><rect x="286" y="188" width="278" height="36"/><path d="M322 206H336"/><text class="mark" x="308" y="212"></text><text x="342" y="212">vLLM</text></g>
+<g class="label" data-paper="FlexGen"><rect x="286" y="224" width="278" height="36"/><path d="M322 242H336"/><text class="mark" x="308" y="248"></text><text x="342" y="248">FlexGen</text></g>
+<g class="label" data-paper="H3"><rect x="286" y="260" width="278" height="36"/><path d="M322 278H336"/><text class="mark" x="308" y="284"></text><text x="342" y="284">H3</text></g>
+<g class="label" data-paper="Managed-Retention"><rect x="286" y="296" width="278" height="36"/><path d="M322 314H336"/><text class="mark" x="308" y="320"></text><text x="342" y="320">Managed-Retention</text></g>
+<g class="label cited" data-paper="Exploring HBF"><rect x="286" y="332" width="278" height="36"/><path d="M322 350H336"/><text class="mark" x="308" y="356">✓</text><text x="342" y="356">Exploring HBF</text></g>
+<g class="label" data-paper="HBF Sucks?"><rect x="286" y="368" width="278" height="36"/><path d="M322 386H336"/><text class="mark" x="308" y="392"></text><text x="342" y="392">HBF Sucks?</text></g>
+<g class="label" data-paper="Characterizing HBF"><rect x="286" y="404" width="278" height="36"/><path d="M322 422H336"/><text class="mark" x="308" y="428"></text><text x="342" y="428">Characterizing HBF</text></g>
+<g class="label cited" data-paper="HBF endurance"><rect x="286" y="440" width="278" height="36"/><path d="M322 458H336"/><text class="mark" x="308" y="464">✓</text><text x="342" y="464">HBF endurance</text></g>
+</svg>
+<figcaption>
+<p id="result" role="status">“InstInfer was later published as InstAttention. Which of my other papers cite it?” <strong>With the graph, it cited 3 of the 3 right papers.</strong></p>
+<p id="paper" role="status"></p>
+</figcaption></figure>
+</div></header>
+<main>
+<section id="results"><div class="in">
+<h2>A knowledge graph helped it find more of the right papers</h2>
+<p class="lede">Both versions answered the same nine questions, which were never used for tuning. One had only paper search. The other could also look things up in a graph of facts taken from the papers.</p>
+<div class="metrics"><div class="metric"><h3>Papers cited</h3><p>Five questions need several papers each, 18 in total.</p><dl><dt>With graph</dt><dd><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i><i></i></span><b>14 of 18</b></dd><dt>Search only</dt><dd class="s"><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>8 of 18</b></dd></dl></div><div class="metric"><h3>Right answers</h3><p>All nine questions.</p><dl><dt>With graph</dt><dd><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i></span><b>9 of 9</b></dd><dt>Search only</dt><dd class="s"><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i></span><b>8 of 9</b></dd></dl></div><div class="metric"><h3>Right pages</h3><p>Every needed paper must be cited with a correct page.</p><dl><dt>With graph</dt><dd><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i></span><b>6 of 9</b></dd><dt>Search only</dt><dd class="s"><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i><i></i></span><b>5 of 9</b></dd></dl></div></div>
+<p class="note">This is a small test: nine questions, 12 papers, one run of each version. On the other four questions, three facts from a single paper and one that the papers cannot answer, both versions scored four out of four, so the gain is on questions that span several papers.</p>
+</div></section>
+<section id="how" class="how"><div class="in">
+<h2>The model picks the next step. Plain Python runs it.</h2>
+<ol class="flow" id="flow">
+<li data-part="question"><h3>Question</h3><p>Typed in the terminal.</p></li>
+<li data-part="loop"><h3>Agent loop, at most five steps</h3><p>Claude asks for one tool at a time. The Python code runs the tool, sends back the result, and repeats until Claude can answer.</p>
+<div class="tools"><div data-part="search"><h3>Paper search</h3><p>Finds the five best passages by keyword and by meaning.</p></div><div data-part="graph"><h3>Graph lookup</h3><p>Lists facts about a name across all papers, with pages.</p></div></div></li>
+<li data-part="answer"><h3>Answer</h3><p>With paper and page, or “not in the papers”.</p></li>
+</ol>
+<div class="walk" id="walk" hidden>
+<p id="walk-text" role="status">Walk through a simplified example, one step at a time.</p>
+<div><button type="button" id="walk-next">Start</button> <button type="button" id="walk-back" class="plain" disabled>Back</button></div>
+</div>
+<div class="two">
+<div><h3>Reading the papers</h3><p>Each PDF is split into passages of 200 words that overlap by 40. A passage never crosses a page, so its page number is always known. The 12 papers give about 740 passages.</p></div>
+<div><h3>Building the graph</h3><p>One model call per paper pulls out facts such as which system uses which memory. A fact is kept only if both names really appear on the page it points to.</p></div>
+<div><h3>No agent framework</h3><p>The loop, the search and the scoring are written directly in Python. Passage vectors sit in a NumPy file and the graph in a JSON file, which is enough at this size.</p></div>
+<div><h3>Runs on your own computer</h3><p>The text-matching model is free and local. Answers come from Claude through the user's own Claude Code login. Model replies are saved, so the same call is not made twice.</p></div>
+</div>
+</div></section>
+<section id="lessons"><div class="in">
+<h2>Three problems that testing brought out</h2>
+<div class="two three">
+<div><h3>One spelling hid half a paper</h3><p>Mooncake writes “KVCache” while the graph said “KV cache”, so correct facts were thrown away. Ignoring spaces and hyphens raised the facts kept from 19 to 34 out of 40.</p></div>
+<div><h3>The scorer was wrong, not the assistant</h3><p>A score dropped after a change that should have helped. Reading the answers by eye showed that all eight were right, and that the scoring code had missed some ways of saying “not in the papers”.</p></div>
+<div><h3>It ran out of steps</h3><p>On one question the assistant kept searching until it hit the limit and never answered. Telling it when it is on its last step fixed that question.</p></div>
+</div>
+</div></section>
+<section id="papers"><div class="in">
+<h2>The 12 papers it reads</h2>
+<p class="lede">They cover where to keep the KV cache, the working memory a language model builds up as it writes, when it no longer fits in fast GPU memory. HBM is stacked fast memory, HBF is stacked flash, and RRAM is a memory that keeps data without power. The PDFs are not shared here.</p>
+<ul class="papers"><li data-paper="vLLM"><a href="https://arxiv.org/abs/2309.06180">vLLM / PagedAttention</a><span>Manages the KV cache in GPU memory</span></li>
+<li data-paper="FlexGen"><a href="https://arxiv.org/abs/2303.06865">FlexGen</a><span>Splits weights and KV cache across GPU, CPU and disk</span></li>
+<li data-paper="Mooncake"><a href="https://arxiv.org/abs/2407.00079">Mooncake</a><span>Pools KV cache across DRAM and SSD in a real service</span></li>
+<li data-paper="InstInfer"><a href="https://arxiv.org/abs/2409.04992">InstInfer</a><span>Keeps KV cache in flash drives and computes attention there</span></li>
+<li data-paper="Tutti"><a href="https://arxiv.org/abs/2605.03375">Tutti</a><span>Takes the CPU out of the path to KV cache on SSD</span></li>
+<li data-paper="Managed-Retention"><a href="https://arxiv.org/abs/2501.09605">Managed-Retention Memory</a><span>Argues for memory cells that hold data for hours or days</span></li>
+<li data-paper="RIHA"><a href="https://arxiv.org/abs/2612.07388">RIHA</a><span>Puts RRAM inside the HBM stack to hold KV cache</span></li>
+<li data-paper="Exploring HBF"><a href="https://arxiv.org/abs/2608.13868">Exploring High-Bandwidth Flash</a><span>Replaces most of the HBM with HBF</span></li>
+<li data-paper="HBF Sucks?"><a href="https://arxiv.org/abs/2608.11668">HBF Sucks?</a><span>Finds that swapping SSD for HBF slows serving</span></li>
+<li data-paper="Characterizing HBF"><a href="https://arxiv.org/abs/2609.39131">Characterizing HBF for LLM Serving</a><span>Finds that adding HBF beside HBM speeds serving up</span></li>
+<li data-paper="HBF endurance"><strong>HBF for KV Caches: Endurance and Performance Implications</strong><span>Looks at HBF write endurance under KV cache use</span></li>
+<li data-paper="H3"><strong>H3</strong><span>SK hynix design that combines HBM and HBF</span></li></ul>
+</div></section>
+<section id="status" class="next"><div class="in">
+<h2>What works now, and what comes next</h2>
+<div class="two">
+<div><h3>Working</h3><p>Reading papers, paper search, the agent loop, the knowledge graph, adding new papers with one command, and the test sets.</p></div>
+<div><h3>In progress</h3><p>A local web page that maps the papers by similarity and shows what links them.</p></div>
+<div><h3>Planned</h3><p>A README and a clean-up for open source, then an MCP server so that other AI apps can use the same tools.</p></div>
+<div><h3>Code</h3><p id="code-link">Not public yet.</p></div>
+</div>
+</div></section>
+</main>
+<footer><div class="in"><p>Built by Rishabh, M.Tech student in Computer Science and Engineering at IIT Guwahati. Results from December 2026.</p></div></footer>
+</body>
+</html>

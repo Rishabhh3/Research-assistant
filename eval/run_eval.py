@@ -25,7 +25,8 @@ def score(q, reply):
 
 
 if __name__ == "__main__":
-    questions = json.loads(Path("eval/questions.json").read_text(encoding="utf-8"))
+    file = "eval/fresh.json" if "--fresh" in sys.argv else "eval/questions.json"
+    questions = json.loads(Path(file).read_text(encoding="utf-8"))
     if "--cross" in sys.argv:
         questions = [q for q in questions if "sources" in q]
     right_answers = right_pages = 0
