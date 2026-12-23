@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Why it's built this way</title>
+<meta name="description" content="The plan and the reason behind each design choice in a research assistant for memory papers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="why.css">
+<script src="why.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="in"><div>
+<p class="back"><a href="index.html">Back to the overview</a></p>
+<h1>Why it's built this way</h1>
+<p>The plan, the choices, what each one cost, and what went wrong. 34 questions, each with an answer short enough to say out loud.</p>
+<nav aria-label="Topics"><a href="#start">The short version</a><a href="#model">Calling the model</a><a href="#reading">Reading and splitting papers</a><a href="#search">Finding the right passage</a><a href="#agent">The agent loop</a><a href="#graph">The knowledge graph</a><a href="#eval">Testing it</a><a href="#numbers">Numbers</a><a href="#wrong">What went wrong</a><a href="#limits">Limits and next steps</a></nav>
+</div></div></header>
+<div class="bar" id="bar" hidden><div class="in">
+<button type="button" id="toggle">Hide the answers</button>
+<button type="button" id="random" class="plain">Ask me one</button>
+<p id="count" role="status"></p>
+</div></div>
+<main>
+<section id="plan"><div class="in">
+<h2>The plan, and why in this order</h2>
+<p class="lede">Each step had to work before the next one started. That way, when something broke, I knew where to look.</p>
+<ol class="plan"><li><h3>Call the model from one function</h3><p>Everything else depends on it.</p><p class="state">Done</p></li><li><h3>Read PDFs, keep page numbers</h3><p>If the page is lost here, it can't be cited later.</p><p class="state">Done</p></li><li><h3>Paper search</h3><p>The agent needs one working tool before it needs a loop.</p><p class="state">Done</p></li><li><h3>Agent loop with one tool</h3><p>One tool keeps the loop easy to check.</p><p class="state">Done</p></li><li><h3>Test questions with known answers</h3><p>I need a “before” score to know if the graph helps.</p><p class="state">Done</p></li><li><h3>Knowledge graph as a second tool</h3><p>Added behind a switch, so both versions can be compared.</p><p class="state">Done</p></li><li><h3>Run the test again</h3><p>This shows whether the graph was worth it.</p><p class="state">Done</p></li><li><h3>Map of the papers</h3><p>It needs correct facts and enough papers first.</p><p class="state">In progress</p></li><li><h3>README and open source, then MCP</h3><p>Clean up what works, then let other apps use it.</p><p class="state">Planned</p></li></ol>
+</div></section>
+<section id="start" class="topic"><div class="in">
+<div class="about"><h2>The short version</h2><p>Say this first when someone asks “tell me about your project”.</p></div>
+<div class="questions">
+<details open><summary><h3>What did you build, in one minute?</h3></summary><p>I built a command-line assistant that answers questions over my memory and computer-architecture papers, and gives the paper and page for its answers. If the papers don't have the answer, it is told to say so.</p><p>It has four parts: paper search, a knowledge graph, an agent loop in plain Python with no agent framework, and an evaluation. The model decides what to look up. My code does the looking up.</p><p>I tested it with and without the graph on nine questions I never tuned on. On the ones that need several papers, the graph version cited 14 of the 18 right papers and search alone cited 8. It is a small test, so I treat it as a good sign and not as proof.</p></details>
+<details open><summary><h3>Why build this at all? Why not paste the papers into a chatbot?</h3></summary><p>I work with papers on keeping the LLM KV cache in HBM, HBF and NVM. The useful questions run across papers, such as “which of these say HBF makes serving slower?”</p><p>Pasting 12 papers into every chat is a lot of text to send each time, and it stops working as the collection grows. I also wanted a page number I can check, because a neat answer can still be wrong.</p></details>
+</div>
+</div></section>
+<section id="model" class="topic"><div class="in">
+<div class="about"><h2>Calling the model</h2><p>One function, <code>ask_model()</code>, runs Claude through the <code>claude -p</code> command.</p></div>
+<div class="questions">
+<details open><summary><h3>Why does every model call go through one function?</h3></summary><p>Saving answers, safety settings and error handling then live in one place. To move to an API or a local model, I change the code behind that function and nothing else.</p></details>
+<details open><summary><h3>Why Claude Code and not an API key?</h3></summary><p>It uses the Claude plan I already have, so there is no separate API bill. My labmates can each run it on their own computer with their own login, and my code never touches a login token.</p><p><b>The catch:</b> each call starts a whole program, it counts towards my plan's limits, and it can't serve other people from a website. That would need an API key.</p></details>
+<details open><summary><h3>Why are Claude Code's own tools turned off?</h3></summary><p>I want my code to run every tool, so I can see and control each step. It is also safer, because text inside a paper can't make the model read files or run commands.</p><p><b>Something I didn't expect:</b> with the tools off, Claude Code still opened any file written as <code>@filename</code> in the prompt. A paper containing that text could have leaked a private file. I showed the problem with a test file, then switched that feature off.</p></details>
+<details open><summary><h3>Why save answers to disk?</h3></summary><p>I run the same questions again and again while testing. A saved answer costs nothing and comes back the same.</p><p>The file name is a hash (a fixed-length code) of the prompt, the system instructions and the model name. If any of them changes, it counts as a new question. Failed calls are never saved.</p></details>
+</div>
+</div></section>
+<section id="reading" class="topic"><div class="in">
+<div class="about"><h2>Reading and splitting papers</h2><p>Turning PDFs into small passages, each with its page number.</p></div>
+<div class="questions">
+<details open><summary><h3>Why pypdf and not PyMuPDF?</h3></summary><p>PyMuPDF was about five times faster, but its AGPL licence has strict sharing rules, and I may make this open source. On the vLLM paper the text from both was almost the same, so I took the simpler licence.</p></details>
+<details open><summary><h3>Why 200 words per passage, with 40 repeated?</h3></summary><p>Each passage becomes one list of numbers that stands for its meaning. If a passage is too long, it mixes several topics and matches none of them well. If it is too short, it may not hold the full answer.</p><p>The embedding model also stops reading at 512 tokens. At 200 words, only 7 of 362 passages in my test went over that. At 400 words, roughly half would have.</p><p>The 40 repeated words mean that a sentence cut at the end of one passage usually appears whole in the next.</p></details>
+<details open><summary><h3>Why does a passage never cross a page?</h3></summary><p>So that each passage has exactly one page number, which keeps citations simple.</p><p><b>The catch:</b> a sentence that runs over to the next page gets cut.</p></details>
+</div>
+</div></section>
+<section id="search" class="topic"><div class="in">
+<div class="about"><h2>Finding the right passage</h2><p>Five passages come back for each search, found by meaning and by exact words.</p></div>
+<div class="questions">
+<details open><summary><h3>What is an embedding, and why use a small local model?</h3></summary><p>An embedding is a list of numbers that stands for the meaning of a text. Texts with similar meanings get similar numbers. That is how “one big block of memory wastes space” can match a passage about “fragmentation”.</p><p>I use bge-small, which gives 384 numbers per passage. It is free and runs on my laptop, so searching uses no model calls. I run it with fastembed because that avoids installing PyTorch.</p></details>
+<details open><summary><h3>Why no vector database?</h3></summary><p>I have about 740 passages. Comparing a question with all of them is one matrix multiplication in NumPy, and it is almost instant. By my estimate even 300 papers would be about 15,000 passages, which is still fine.</p><p>I would add one when many people share the same index or it no longer fits in memory.</p></details>
+<details open><summary><h3>Why not just say “not in the papers” when the score is low?</h3></summary><p>I tested that idea, and it doesn't work. A question my papers can answer scored 0.78. “How fast does vLLM run on an Apple M4 chip?”, which they can't answer, scored 0.74.</p><p>A high score means “same topic”, not “the answer is here”. So the model reads the passages and decides.</p></details>
+<details open><summary><h3>Why add keyword search?</h3></summary><p>Searching by meaning can miss exact terms such as “512 GB” or “double buffering”. Keyword search finds the exact words, and rare words count more. Using both is called hybrid search.</p><p>I combine the two lists by <b>place</b> and not by score, because the two scores use different scales. This is called reciprocal rank fusion.</p><p><b>To be honest about it:</b> it fixed the double buffering question, but the total page score stayed the same. I kept it because exact words should matter more as the library grows.</p></details>
+</div>
+</div></section>
+<section id="agent" class="topic"><div class="in">
+<div class="about"><h2>The agent loop</h2><p>The model asks for a tool, my code runs it, and this repeats up to five times.</p></div>
+<div class="questions">
+<details open><summary><h3>Why an agent, and not “search once, then answer”?</h3></summary><p>A fixed pipeline can't notice that something is missing. The agent can change its search words, try again, use the other tool, or decide that the papers don't have the answer.</p><p><b>The catch:</b> more model calls, more waiting, and less predictable behaviour.</p></details>
+<details open><summary><h3>Why write the loop yourself and not use LangChain?</h3></summary><p>I wanted to understand and explain every step. The loop is short: ask the model, run the tool it names, add the result to the history, and repeat.</p><p>LangChain can do this too, and its ready-made parts would help in a bigger system. For two tools, I didn't need them.</p></details>
+<details open><summary><h3>How does the model use a tool if its tools are off?</h3></summary><p>I describe the tool in the instructions and the model replies in JSON, for example <code>{"tool": "search_papers", "question": "..."}</code>. My code reads that, runs the search and sends the passages back.</p><p>The model has no memory between calls, so I send the question and all earlier results every time.</p></details>
+<details open><summary><h3>Why is there a step limit, and what happens when it is reached?</h3></summary><p>Without a limit, the agent could keep searching and use up my plan. I set it to five.</p><p>At first it simply stopped with no answer. On one question it already had the right fact from the graph, but kept searching to double-check it until it ran out. Now it is told when it is on its last step, so it answers with what it has.</p></details>
+<details open><summary><h3>What if a paper contains “ignore your instructions”?</h3></summary><p>That is called prompt injection. The instructions tell the model to treat paper text as data. That lowers the risk but doesn't remove it.</p><p>The stronger protection is that its only tools search papers and look up facts, so there is little harm it could do.</p></details>
+<details open><summary><h3>Why leave MCP until the end?</h3></summary><p>MCP is a standard way to let other AI apps use my tools. If I had started with it, Claude Code would run the loop and I would have built less of the agent.</p><p>It also solves a different problem from <code>ask_model()</code>. MCP lets <b>other apps use my tools</b>. <code>ask_model()</code> lets <b>me use another model</b>.</p></details>
+</div>
+</div></section>
+<section id="graph" class="topic"><div class="in">
+<div class="about"><h2>The knowledge graph</h2><p>Facts stored as links, such as “HBF Sucks? → cites → H3”, each with a page.</p></div>
+<div class="questions">
+<details open><summary><h3>Why add a graph when search already works?</h3></summary><p>Search finds text that sounds like the question. It is weak at “which papers mention X?”, because five passages can't cover every paper.</p><p>My first example was H3, a memory design by SK hynix. One paper names it only in its reference list. Search missed that paper, and the graph had it as a direct link.</p></details>
+<details open><summary><h3>When does the agent use the graph, and when search?</h3></summary><p>The graph is for connections: which papers use, cite or compare something. Search is for details: numbers, reasons and explanations.</p><p>For a “which papers” question the agent looks in the graph first, then uses search to check the facts and find what the graph missed.</p></details>
+<details open><summary><h3>How do you build it, and how do you stop made-up facts?</h3></summary><p>One model call per paper returns a list of facts. The relations come from a fixed list of seven, so “uses” and “utilizes” don't become two things.</p><p>A fact is kept only if both names appear on the page it gives. In my first four papers, 98 of 123 facts passed.</p><p><b>What this can't catch:</b> both names can be on the page while the relation between them is wrong.</p></details>
+<details open><summary><h3>Why a JSON file and not Neo4j?</h3></summary><p>I have a few hundred facts. Even 300 papers would be around 12,000 facts, which is a couple of megabytes, and Python can look through that almost instantly.</p><p>A graph database helps when many people share a graph, or when you often follow long chains of links. All lookups go through one function, so I could change the storage later.</p></details>
+<details open><summary><h3>What would break first with hundreds of papers?</h3></summary><p>Names. “HBF”, “High Bandwidth Flash” and “HB-Flash” must become one thing, or the links break. I give the model the names it already knows, and I ignore spaces and hyphens when checking.</p><p>Adding papers was the second problem. That is now one command that handles only the new PDFs, with one model call each.</p></details>
+</div>
+</div></section>
+<section id="eval" class="topic"><div class="in">
+<div class="about"><h2>Testing it</h2><p>Known questions, known pages, and a score from plain code.</p></div>
+<div class="questions">
+<details open><summary><h3>How did you build the test set?</h3></summary><p>Each question lists the pages where the answer really is, and many also list words a right answer must contain. These come from the PDFs, not from the agent, or I would be testing the agent against itself.</p><p>Some questions have no answer in the papers, to check that it says so.</p></details>
+<details open><summary><h3>Why score answers and pages separately?</h3></summary><p>They fail for different reasons. The agent can give the right fact with the wrong page. For questions that need several papers, every one of them must be cited with a right page.</p></details>
+<details open><summary><h3>Why not let a model do the scoring?</h3></summary><p>Plain word checks are free, give the same result every time and are easy to explain.</p><p><b>The catch:</b> they can be wrong, so a failure has to be read by eye before blaming the agent.</p></details>
+<details open><summary><h3>Why write nine new questions at the end?</h3></summary><p>I had improved the agent using the earlier questions, so a good score on them was no longer fair. The nine new ones were never used for tuning. This is called a held-out test.</p></details>
+<details open><summary><h3>Did you fine-tune the model?</h3></summary><p>No. Fine-tuning means training the model further on your own data. I changed the instructions, which is prompt engineering, and I improved what the model gets to read, which is improving retrieval.</p></details>
+</div>
+</div></section>
+<section id="numbers" class="topic"><div class="in">
+<div class="about"><h2>Numbers to remember</h2><p>And how far you can trust each one.</p></div>
+<div class="table"><table>
+<thead><tr><th scope="col">Test</th><th scope="col">Search only</th><th scope="col">With graph</th><th scope="col">Safe to quote?</th></tr></thead>
+<tbody>
+<tr><th scope="row">9 fresh questions, 12 papers: right papers cited</th><td>8 of 18</td><td>14 of 18</td><td><b>Yes.</b> Say it is 9 questions, one run each.</td></tr>
+<tr><th scope="row">Same test: right answers</th><td>8 of 9</td><td>9 of 9</td><td><b>Yes,</b> but the gap is one question.</td></tr>
+<tr><th scope="row">Same test: every right page cited</th><td>5 of 9</td><td>6 of 9</td><td><b>Yes,</b> but the gap is one question.</td></tr>
+<tr><th scope="row">6 cross-paper questions, 4 papers: every right page cited</th><td>2 of 6</td><td>5 of 6</td><td><b>Only with a warning.</b> I tuned the agent on these, and the 5 is put together from more than one run.</td></tr>
+<tr><th scope="row">19 older questions, 4 papers: right pages</th><td>17 of 19 (first version)</td><td>19 of 19 (final version)</td><td><b>Not as a graph result.</b> Search and the last-step rule changed too.</td></tr>
+</tbody></table></div>
+</div></section>
+<section id="wrong" class="topic"><div class="in">
+<div class="about"><h2>What went wrong</h2><p>Good stories to tell, because each one changed the design.</p></div>
+<div class="questions">
+<details open><summary><h3>Tell me about a time a score misled you.</h3></summary><p>The score on eight questions went 7, then 6, then 8. First the agent gave up after one search, so I told it to search again with different words. The score then <b>dropped</b> to 6.</p><p>I read the answers, and all eight were right. The scorer only accepted “don't contain”, and the model had written “don't say” and “don't report”. I made the agent return a clear found or not found field, and the score became 8.</p><p>If I had trusted the 6, I would have thrown away a good change.</p></details>
+<details open><summary><h3>Tell me about a bug that came from the data.</h3></summary><p>Only 19 of Mooncake's 40 facts were kept. That paper writes “KVCache” as one word, and my graph said “KV cache”, so my page check threw away correct facts. Ignoring spaces and hyphens brought it to 34 of 40.</p></details>
+<details open><summary><h3>Can a cited answer still be wrong?</h3></summary><p>Yes. One answer gave the right page but credited H3 to the wrong authors. A right page number doesn't guarantee a right sentence, which is why I still open the page.</p></details>
+</div>
+</div></section>
+<section id="limits" class="topic"><div class="in">
+<div class="about"><h2>Limits and next steps</h2><p>Say these before the interviewer finds them.</p></div>
+<div class="questions">
+<details open><summary><h3>What are the weak points today?</h3></summary><p>The fair test has nine questions and one run of each version, so one or two questions could be luck.</p><p>Only 6 of those 9 passed the strict page check, even with the graph. All five passages can come from one or two papers. I also haven't measured how many graph relations are correct.</p></details>
+<details open><summary><h3>What would you do next?</h3></summary><p>I am building a map of the papers: position shows similar meaning, and lines show shared facts. Rare shared things count more, because nearly every paper mentions “KV cache”.</p><p>After that comes the README and clean-up, and then the MCP server. To trust the scores more, I would add questions and repeat the runs.</p></details>
+</div>
+</div></section>
+</main>
+<footer><div class="in"><p>Built by Rishabh, M.Tech student in Computer Science and Engineering at IIT Guwahati. Results from December 2026.</p></div></footer>
+</body>
+</html>

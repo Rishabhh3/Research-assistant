@@ -77,7 +77,7 @@ dt{font-size:15px;margin-top:10px}dd{display:flex;align-items:center;gap:12px}dd
 .papers{list-style:none;padding:0;margin-top:32px;columns:2;column-gap:clamp(28px,5vw,72px)}
 .papers li{break-inside:avoid;padding:12px 0;border-top:1px solid var(--line)}
 .papers a,.papers strong{font-weight:600}.papers span{display:block;font-size:15px;color:var(--soft)}
-.next{background:var(--field)}.next .two p,.how .two p{color:inherit}
+.next{background:var(--field)}.next .two p,.how .two p,.how .lede{color:inherit}
 .three{grid-template-columns:repeat(3,1fr)}
 footer{padding-block:28px}footer p{font-size:15px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

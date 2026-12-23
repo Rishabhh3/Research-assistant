@@ -1,0 +1,37 @@
+/* Extra styles for why.html. Colours and fonts come from style.css. */
+html{scroll-padding-top:84px}
+.top .in{display:block}
+.top .in>div>.back{margin:0 0 14px;font-size:16px}
+.bar{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar[hidden]{display:none}
+.bar .in{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar p{font-size:15px;margin-left:8px}
+.plan{padding:0;margin-top:32px;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
+.plan li{counter-increment:n;border-top:3px solid var(--mid);padding-top:12px}
+.plan h3::before{content:counter(n) ". "}
+.plan p{margin-top:4px;color:var(--soft);font-size:16px}
+.plan .state{color:var(--ink);font-weight:600;font-size:15px}
+.topic{padding-block:clamp(32px,4.5vw,60px)}
+.topic:nth-of-type(even){background:var(--field)}
+.topic .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:20px clamp(28px,5vw,72px);align-items:start}
+.about p{margin-top:12px}
+details{border-top:1px solid var(--ink);padding:14px 0}
+summary{cursor:pointer;display:flex;justify-content:space-between;gap:16px;min-height:32px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";flex:none;font-size:24px;line-height:1;font-weight:600}
+details[open]>summary::after{content:"\2212"}
+summary:hover h3{text-decoration:underline;text-underline-offset:4px}
+summary:focus-visible{outline:3px solid var(--hot);outline-offset:4px}
+details p{margin-top:10px}
+details.asked{outline:3px solid var(--hot);padding:14px}
+.asked summary:focus-visible{outline:none}
+code{font-size:.92em;overflow-wrap:anywhere}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--ink);font-weight:400}
+thead th{border-top:0;font-weight:600}
+@media(max-width:820px){.topic .in{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:560px){.plan{grid-template-columns:minmax(0,1fr)}.bar p{display:none}
+thead{display:none}tr{display:block;border-top:1px solid var(--ink);padding:10px 0}tr>*{display:block;border:0;padding:3px 0}
+tbody th{font-weight:600}td:nth-of-type(1)::before{content:"Search only: "}td:nth-of-type(2)::before{content:"With graph: "}}
+@media print{.bar,nav{display:none}}
