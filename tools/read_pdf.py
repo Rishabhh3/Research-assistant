@@ -1,10 +1,12 @@
 import re
 import sys
+import unicodedata
 
 from pypdf import PdfReader
 
 
 def clean(text):
+    text = unicodedata.normalize("NFKC", text)  # joined "fl" -> normal "fl"
     text = re.sub(r"([a-z])-\n([a-z])", r"\1\2", text)  # "How-\never" -> "However"
     text = re.sub(r"\s+", " ", text)                    # line breaks -> one space
     return text.strip()
