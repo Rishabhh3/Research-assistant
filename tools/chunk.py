@@ -1,7 +1,6 @@
 import sys
 from pathlib import Path
-
-from read_pdf import read_pdf
+from tools.read_pdf import read_pdf
 
 SIZE = 200     # words in a chunk
 OVERLAP = 40   # words repeated from the previous chunk
