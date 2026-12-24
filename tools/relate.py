@@ -55,22 +55,22 @@ def judge(name, others, data):
 def load_relations():
     return json.loads(RELATIONS.read_text(encoding="utf-8")) if RELATIONS.exists() else []
 
+def relate(name, data):
+    relations = load_relations()
+    done = [{r["a"], r["b"]} for r in relations]
+    others = [o for o in shortlist(name, data) if {name, o} not in done]
+    new = judge(name, others, data) if others else []
+    RELATIONS.write_text(json.dumps(relations + new, indent=2, ensure_ascii=False), encoding="utf-8")
+    return new
+
 
 if __name__ == "__main__":
     data = build_map()
     names = [p["name"] for p in data["papers"]]
     if input(f"This needs at most {len(names)} model calls. Continue? (y/n) ") == "y":
         for name in names:
-            relations = load_relations()
-            done = [{r["a"], r["b"]} for r in relations]
-            others = [o for o in shortlist(name, data) if {name, o} not in done]
-            if not others:
-                continue
             try:
-                new = judge(name, others, data)
+                for r in relate(name, data):
+                    print(f"{'ok ' if r['checked'] else 'BAD'} {name} - {r['b']}: {r['type']}. {r['reason']}")
             except Exception as error:
                 print(f"{name}: FAILED, {error}")
-                continue
-            RELATIONS.write_text(json.dumps(relations + new, indent=2, ensure_ascii=False), encoding="utf-8")
-            for r in new:
-                print(f"{'ok ' if r['checked'] else 'BAD'} {name} - {r['b']}: {r['type']}. {r['reason']}")

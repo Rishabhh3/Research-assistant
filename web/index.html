@@ -25,9 +25,22 @@
   g.on circle, g:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
   g.faded { opacity: 0.3; }
   text { fill: var(--ink); font-size: 13px; paint-order: stroke; stroke: var(--page); stroke-width: 4; }
+  #info { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+  label { color: var(--ink); font-weight: 600; }
+  textarea { width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; resize: vertical; }
+  button { font: inherit; padding: 4px 16px; }
+  .answer { color: var(--ink); white-space: pre-wrap; }
 </style>
 <svg id="map" viewBox="0 0 1000 700"></svg>
-<aside id="info"></aside>
+<aside>
+  <form id="ask">
+    <label for="question">Ask your papers</label>
+    <textarea id="question" rows="3" required></textarea>
+    <button>Ask</button>
+  </form>
+  <p><label for="file">Add a paper</label> <input id="file" type="file" accept="application/pdf"></p>
+  <div id="info"></div>
+</aside>
 
 <script>
 const map = document.getElementById("map"), info = document.getElementById("info");
@@ -111,7 +124,64 @@ function choose(name) {
   }
 }
 
+const form = document.getElementById("ask"), button = form.querySelector("button");
+form.onsubmit = async event => {
+  event.preventDefault();   // stay on this page
+  const question = document.getElementById("question").value;
+  button.disabled = true;
+  button.textContent = "Reading your papers...";
+  let answer;
+  try {
+    const reply = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    answer = (await reply.json()).answer;
+  } catch {
+    answer = "No reply from the server. Is it still running?";
+  }
+  button.disabled = false;
+  button.textContent = "Ask";
+  chosen = null;
+  drawMap();
+  info.replaceChildren();
+  write("h1", question);
+  write("p", answer).className = "answer";
+};
+
 map.onclick = () => choose(null);
-fetch("/map").then(reply => reply.json()).then(result => { data = result; choose(null); });
+const file = document.getElementById("file");
+file.onchange = async () => {
+  const pdf = file.files[0];
+  const name = pdf && prompt("Short name for this paper, used in citations:", pdf.name.replace(/\.pdf$/i, ""));
+  if (!name) return file.value = "";
+  file.disabled = true;
+  info.replaceChildren();
+  write("h1", "Adding " + name);
+  write("p", "This takes a minute or two and uses about 2 model calls.");
+  let result;
+  try {
+    const reply = await fetch("/add?name=" + encodeURIComponent(name), {
+      method: "POST",
+      headers: { "Content-Type": "application/pdf" },
+      body: pdf,
+    });
+    result = await reply.json();
+  } catch {
+    result = { error: "No reply from the server. Is it still running?" };
+  }
+  file.disabled = false;
+  file.value = "";
+  if (result.name) await loadMap(result.name);
+  else choose(null);
+  if (result.error || result.detail) info.prepend(write("p", result.error || "This name or file can't be used."));
+};
+
+async function loadMap(name) {
+  data = await (await fetch("/map")).json();
+  choose(name);
+}
+loadMap(null);
 </script>
 </html>

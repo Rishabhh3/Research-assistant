@@ -5,7 +5,7 @@ from itertools import combinations
 from pathlib import Path
 
 import numpy as np
-
+from harness.agent import run_agent
 from tools.build_graph import squash
 
 DULL = {"capacity", "bandwidth", "latency", "throughput", "inference", "yield", "energy",

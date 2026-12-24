@@ -1,28 +1,66 @@
-import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import re
 from pathlib import Path
+from typing import Annotated
 
+from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from harness.agent import run_agent
+from tools.add_papers import GRAPH, add_to_graph, add_to_search, load
+from tools.chunk import chunk_paper
 from tools.paper_map import build_map
+from tools.relate import relate
 
-PAGE = Path("web/index.html")
-
-
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/":
-            self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/map":
-            self.reply(json.dumps(build_map()).encode(), "application/json")
-        else:
-            self.send_error(404)
-
-    def reply(self, body, kind):
-        self.send_response(200)
-        self.send_header("Content-Type", kind)
-        self.end_headers()
-        self.wfile.write(body)
+app = FastAPI()
 
 
-if __name__ == "__main__":
-    print("Open http://127.0.0.1:8000 (press Ctrl+C to stop)")
-    HTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+class Question(BaseModel):
+    question: str
+
+
+@app.get("/")
+def page():
+    return FileResponse("web/index.html")
+
+
+@app.get("/map")
+def paper_map():
+    return build_map()
+
+
+@app.post("/ask")
+def ask(q: Question):
+    try:
+        return run_agent(q.question, use_graph=True)
+    except Exception as error:
+        return {"answer": f"Something went wrong: {error}", "found": None}
+
+
+@app.post("/add")
+def add(name: str, pdf: Annotated[bytes, Body()], content_type: Annotated[str, Header()]):
+    name = re.sub(r"[^\w .-]", "", name).strip(" .")  # no slashes, so the file stays inside papers/
+    if content_type != "application/pdf" or not name:
+        raise HTTPException(400)
+
+    path = Path("papers") / f"{name}.pdf"
+    if path.exists():
+        return {"error": f"You already have a paper called {name}."}
+
+    path.write_bytes(pdf)
+    try:
+        if not chunk_paper(path):
+            raise ValueError("no text found, it may be a scan")
+        add_to_search([path])
+    except Exception as error:
+        path.unlink()  # leave nothing behind if the PDF can't be read
+        return {"error": f"Could not read this PDF: {error}"}
+
+    add_to_graph([path])                                     # 1 model call
+    if name not in {f["paper"] for f in load(GRAPH)}:
+        return {"name": name, "error": "Added to search, but not to the graph. Run tools.add_papers to try again."}
+    try:
+        relate(name, build_map())                            # 1 model call
+    except Exception as error:
+        return {"name": name, "error": f"Added, but not compared with other papers: {error}"}
+    return {"name": name}
