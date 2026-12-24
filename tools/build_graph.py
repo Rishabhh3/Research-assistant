@@ -24,6 +24,9 @@ def squash(text):
 def on_page(name, paper, page_text):
     return name == paper or squash(name) in squash(page_text)
 
+def read_list(reply):
+    return json.loads(re.search(r"\[.*\]", reply, re.DOTALL).group())
+
 def paper_facts(path, names):
     paper = path.stem
     pages = {p["page"]: p["text"] for p in read_pdf(path)}
@@ -31,8 +34,7 @@ def paper_facts(path, names):
     known = sorted(n for n in names if n.lower() in text.lower())  # only names this paper uses
     prompt = f"Known names: {known}\n\nPaper name: {paper}\n\n{text}"
 
-    reply = ask_model(prompt, system=SYSTEM)
-    found = json.loads(re.search(r"\[.*\]", reply, re.DOTALL).group())
+    found = read_list(ask_model(prompt, system=SYSTEM, check=read_list))
 
     # Keep a fact only if both names really appear on the page it gives.
     kept = [{**f, "paper": paper} for f in found

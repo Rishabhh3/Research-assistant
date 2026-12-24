@@ -63,7 +63,7 @@ def run_agent(question, use_graph=False):
     for step in range(MAX_STEPS):
         if step == MAX_STEPS - 1:
             history += "\n\nThis is your last step. Give your answer now, using what you have found."
-        reply = read_reply(ask_model(history, system=system))
+        reply = read_reply(ask_model(history, system=system, check=read_reply))
         if "answer" in reply:
             return reply
         history += run_tool(reply)

@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 
+from tools.build_graph import read_list
 from models.ask_model import ask_model
 from tools.paper_map import build_map
 from tools.read_pdf import read_pdf
@@ -42,7 +43,7 @@ def judge(name, others, data):
 
     reply = ask_model(prompt, system=SYSTEM)
     judged = []
-    for r in json.loads(re.search(r"\[.*\]", reply, re.DOTALL).group()):
+    for r in read_list(ask_model(prompt, system=SYSTEM, check=read_list)):
         if r["paper"] in others:
             # Trust a judgement only if both quotes are really in the papers.
             checked = all(len(letters(quote)) > 20 and letters(quote) in letters(first[paper])
