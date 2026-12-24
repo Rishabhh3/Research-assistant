@@ -4,6 +4,7 @@ from pathlib import Path
 
 from models.ask_model import ask_model
 from tools.read_pdf import read_pdf
+from models.settings import load_models
 
 SYSTEM = """You turn a research paper into facts for a knowledge graph.
 
@@ -34,7 +35,7 @@ def paper_facts(path, names):
     known = sorted(n for n in names if n.lower() in text.lower())  # only names this paper uses
     prompt = f"Known names: {known}\n\nPaper name: {paper}\n\n{text}"
 
-    found = read_list(ask_model(prompt, system=SYSTEM, check=read_list))
+    found = read_list(ask_model(prompt, system=SYSTEM, model=load_models().graph, check=read_list))
 
     # Keep a fact only if both names really appear on the page it gives.
     kept = [{**f, "paper": paper} for f in found

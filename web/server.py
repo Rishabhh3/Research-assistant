@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 from typing import Annotated
 
+
 from fastapi import Body, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -11,6 +12,8 @@ from tools.add_papers import GRAPH, add_to_graph, add_to_search, load
 from tools.chunk import chunk_paper
 from tools.paper_map import build_map
 from tools.relate import relate
+
+from models.settings import Models, load_models, save_models
 
 app = FastAPI()
 
@@ -23,6 +26,22 @@ class Question(BaseModel):
 def page():
     return FileResponse("web/index.html")
 
+@app.get("/paper/{name}")
+def paper(name: str):
+    for path in Path("papers").glob("*.pdf"):
+        if path.stem == name:  # only files already in papers/ can be opened
+            return FileResponse(path, media_type="application/pdf")
+    raise HTTPException(404)
+
+@app.get("/models")
+def get_models():
+    return load_models()
+
+
+@app.post("/models")
+def set_models(models: Models):
+    save_models(models)
+    return models
 
 @app.get("/map")
 def paper_map():

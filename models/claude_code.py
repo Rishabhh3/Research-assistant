@@ -15,6 +15,7 @@ def call(prompt, system="You are a helpful assistant.", model="sonnet"):
     ]
     env = os.environ.copy()
     env["CLAUDE_CODE_DISABLE_ATTACHMENTS"] = "1"  # don't open files named in the prompt
+    env["CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK"] = "1"  # fail instead of quietly using another model
     env.pop("ANTHROPIC_API_KEY", None)            # use the Pro login, not an API key
     env.pop("ANTHROPIC_AUTH_TOKEN", None)
 

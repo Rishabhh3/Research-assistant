@@ -6,6 +6,7 @@ from tools.build_graph import read_list
 from models.ask_model import ask_model
 from tools.paper_map import build_map
 from tools.read_pdf import read_pdf
+from models.settings import load_models
 
 RELATIONS = Path("index/relations.json")
 
@@ -41,9 +42,9 @@ def judge(name, others, data):
         shared = [s["thing"] for l in data["links"] if {l["a"], l["b"]} == {name, other} for s in l["shared"][:8]]
         prompt += f"\n\nOTHER PAPER: {other}\nShared names: {', '.join(shared)}\n{first[other]}"
 
-    reply = ask_model(prompt, system=SYSTEM)
+
     judged = []
-    for r in read_list(ask_model(prompt, system=SYSTEM, check=read_list)):
+    for r in read_list(ask_model(prompt, system=SYSTEM, model=load_models().judge, check=read_list)):
         if r["paper"] in others:
             # Trust a judgement only if both quotes are really in the papers.
             checked = all(len(letters(quote)) > 20 and letters(quote) in letters(first[paper])

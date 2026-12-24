@@ -5,6 +5,7 @@ import sys
 from models.ask_model import ask_model
 from tools.graph import lookup_graph
 from tools.search import search_papers
+from models.settings import load_models
 
 MAX_STEPS = 5
 
@@ -63,7 +64,7 @@ def run_agent(question, use_graph=False):
     for step in range(MAX_STEPS):
         if step == MAX_STEPS - 1:
             history += "\n\nThis is your last step. Give your answer now, using what you have found."
-        reply = read_reply(ask_model(history, system=system, check=read_reply))
+        reply = read_reply(ask_model(history, system=system, model=load_models().answer, check=read_reply))
         if "answer" in reply:
             return reply
         history += run_tool(reply)

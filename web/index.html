@@ -4,9 +4,9 @@
 <meta name="viewport" content="width=device-width">
 <title>Map of my papers</title>
 <style>
-  :root { color-scheme: light dark; --page: #fff; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; --clash: #f47230; }
+  :root { color-scheme: light dark; --page: #fff; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; --link: #1a62b8; --clash: #f47230; }
   @media (prefers-color-scheme: dark) {
-    :root { --page: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #555; --mark: #338ced; --clash: #e76624; }
+    :root { --page: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #555; --mark: #338ced; --link: #7db4f5; --clash: #e76624; }
   }
   body { margin: 0; height: 100vh; display: flex; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
   svg { flex: 1; min-width: 0; }
@@ -29,6 +29,11 @@
   label { color: var(--ink); font-weight: 600; }
   textarea { width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; resize: vertical; }
   button { font: inherit; padding: 4px 16px; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  #models label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; font-weight: 400; }
+  select { font: inherit; padding: 4px 8px; }
+  a { color: var(--link); }
   .answer { color: var(--ink); white-space: pre-wrap; }
 </style>
 <svg id="map" viewBox="0 0 1000 700"></svg>
@@ -39,6 +44,15 @@
     <button>Ask</button>
   </form>
   <p><label for="file">Add a paper</label> <input id="file" type="file" accept="application/pdf"></p>
+  <details>
+    <summary>Models</summary>
+    <form id="models" aria-label="Models">
+      <label>Answer questions <select name="answer"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+      <label>Pull facts for the graph <select name="graph"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+      <label>Judge how papers relate <select name="judge"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+      <button>Save</button> <span id="saved" role="status"></span>
+    </form>
+  </details>
   <div id="info"></div>
 </aside>
 
@@ -60,6 +74,31 @@ function write(tag, text, parent = info) {
   const item = document.createElement(tag);
   item.textContent = text;   // plain text only, so nothing inside a paper can run as code
   return parent.appendChild(item);
+}
+
+function pageLink(paper, page, text, parent) {
+  const link = write("a", text, parent);
+  link.href = `/paper/${encodeURIComponent(paper)}#page=${page}`;
+  link.target = "_blank";   // open in a new tab, so the answer stays here
+}
+
+function writeCited(text, parent) {
+  // Turn "page 4" into a link when it is inside [brackets] and follows the name of a paper.
+  const names = data.papers.map(p => p.name).sort((a, b) => b.length - a.length);
+  const escaped = names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = new RegExp(`(${escaped.join("|")})|(?:figure|fig\\.|table|section) *\\d+|((?:pages? *)?\\b\\d+)`, "gi");
+  for (const piece of text.split(/(\[[^\]]*\])/)) {
+    if (!piece.startsWith("[")) { parent.append(piece); continue; }
+    let paper = null, done = 0;
+    for (const m of piece.matchAll(parts)) {
+      if (m[1]) paper = names.find(n => n.toLowerCase() === m[1].toLowerCase());
+      if (!m[2] || !paper) continue;
+      parent.append(piece.slice(done, m.index));
+      pageLink(paper, m[2].match(/\d+/)[0], m[2], parent);
+      done = m.index + m[0].length;
+    }
+    parent.append(piece.slice(done));
+  }
 }
 
 function place(papers) {
@@ -114,12 +153,20 @@ function choose(name) {
     if (r) {
       write("p", r.type).className = "type";
       write("p", r.reason);
-      write("p", `${short(r.a)}, page 1: "${r.quotes[0]}"`).className = "quote";
-      write("p", `${short(r.b)}, page 1: "${r.quotes[1]}"`).className = "quote";
+      for (const [i, paper] of [r.a, r.b].entries()) {
+        const quote = write("p", short(paper) + ", ");
+        quote.className = "quote";
+        pageLink(paper, 1, "page 1", quote);
+        quote.append(`: "${r.quotes[i]}"`);
+      }
     }
     const list = write("ul", "");
     for (const s of l.shared.slice(0, 5)) {
-      write("li", `${s.thing} (page ${s.pages[mine]} here, page ${s.pages[theirs]} there)`, list);
+      const item = write("li", s.thing + " (", list);
+      pageLink(name, s.pages[mine], `page ${s.pages[mine]}`, item);
+      item.append(" here, ");
+      pageLink(other, s.pages[theirs], `page ${s.pages[theirs]}`, item);
+      item.append(" there)");
     }
   }
 }
@@ -147,7 +194,9 @@ form.onsubmit = async event => {
   drawMap();
   info.replaceChildren();
   write("h1", question);
-  write("p", answer).className = "answer";
+  const box = write("p", "");
+  box.className = "answer";
+  writeCited(answer, box);
 };
 
 map.onclick = () => choose(null);
@@ -177,6 +226,28 @@ file.onchange = async () => {
   else choose(null);
   if (result.error || result.detail) info.prepend(write("p", result.error || "This name or file can't be used."));
 };
+
+const models = document.getElementById("models"), saved = document.getElementById("saved");
+async function loadModels() {
+  const chosenModels = await (await fetch("/models")).json();
+  for (const job in chosenModels) models.elements[job].value = chosenModels[job];
+}
+models.onchange = () => saved.textContent = "Not saved yet";
+models.onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const reply = await fetch("/models", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(models))),
+    });
+    if (!reply.ok) throw new Error();
+    saved.textContent = "Saved";
+  } catch {
+    saved.textContent = "Not saved. Is the server still running?";
+  }
+};
+loadModels();
 
 async function loadMap(name) {
   data = await (await fetch("/map")).json();
