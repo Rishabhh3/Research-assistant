@@ -1,6 +1,3 @@
-// When the code is public, put its address here, e.g. "https://github.com/you/research_assistant"
-const REPO = "";
-
 // The 5 test questions that need several papers.
 // "needs" lists the right papers. The other two lists say which of them each version missed.
 const QUESTIONS = [
@@ -135,16 +132,5 @@ function setUpWalk() {
   $("walk").hidden = false;
 }
 
-// ---------- 3. The link to the code ----------
-
-function setUpCodeLink() {
-  if (!REPO) return;
-  const link = document.createElement("a");
-  link.href = REPO;
-  link.textContent = "View the code on GitHub";
-  $("code-link").replaceChildren(link);
-}
-
 setUpStack();
 setUpWalk();
-setUpCodeLink();

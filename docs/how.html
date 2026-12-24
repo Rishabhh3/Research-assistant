@@ -18,7 +18,7 @@
 <p class="back"><a href="index.html">Overview</a> &nbsp; <a href="why.html">Why it's built this way</a></p>
 <h1>How the project works</h1>
 <p>The problem, one question followed from start to end, the main code, the saved data, and how to run it.</p>
-<nav aria-label="Topics"><a href="#background">The problem</a><a href="#paths">The big picture</a><a href="#trace">One real question</a><a href="#loop">The main code</a><a href="#data">What gets saved</a><a href="#files">Every file</a><a href="#commands">How to run it</a><a href="#terms">Words to know</a></nav>
+<nav aria-label="Topics"><a href="#background">The problem</a><a href="#paths">The big picture</a><a href="#trace">One real question</a><a href="#loop">The main code</a><a href="#web">The web page</a><a href="#map">The map</a><a href="#data">What gets saved</a><a href="#files">Every file</a><a href="#commands">How to run it</a><a href="#terms">Words to know</a></nav>
 </div></div></header>
 <main>
 <section id="background" class="topic"><div class="in">
@@ -43,16 +43,18 @@
 <div class="about"><h2>The big picture</h2><p>The project has two separate paths.</p></div>
 <div class="body">
 <h3>Path 1: adding a paper</h3>
-<p>Runs once for each new PDF, with one model call per paper.</p>
+<p>Runs once for each new PDF, with about two model calls per paper.</p>
 <ol class="steps">
 <li><b>Read</b> the PDF page by page and clean the text, for example by joining words split across lines.</li>
 <li><b>Split</b> each page into passages of 200 words, each repeating 40 from the one before.</li>
 <li><b>Embed</b> each passage: a small local model turns it into 384 numbers that stand for its meaning.</li>
 <li><b>Pull out facts:</b> Claude reads the whole paper and lists about 40 facts. A fact is kept only if both names are on the page it gives.</li>
+<li><b>Compare:</b> Claude judges how the paper relates to up to five of its closest papers.</li>
 </ol>
 <h3>Path 2: answering a question</h3>
-<p>Runs for every question, with at most five model calls.</p>
+<p>Runs for every question, with at most five model calls. A follow-up needs one more.</p>
 <ol class="steps">
+<li><b>Rewrite,</b> only for a follow-up: a quick model call turns “which papers cite it?” into a full question.</li>
 <li><b>Ask:</b> Python sends Claude the rules and the question.</li>
 <li><b>Choose:</b> Claude replies with the tool it wants, either paper search or graph lookup.</li>
 <li><b>Run:</b> Python runs that tool and adds the result to the history.</li>
@@ -84,24 +86,27 @@ H3 -&gt; uses -&gt; HBF   [SK_Hynix-H3, page 2]</code></pre></li>
 <div class="body">
 <p>This is the centre of the project. Everything else either prepares data for it or tests it.</p><pre tabindex="0"><code>MAX_STEPS = 5
 
-def run_agent(question, use_graph=False):
+def run_agent(question, use_graph=False, tell=lambda event: None):
     system = SYSTEM + GRAPH_TOOL if use_graph else SYSTEM
     history = f&quot;Question: {question}&quot;
-
     for step in range(MAX_STEPS):
         if step == MAX_STEPS - 1:
-            history += (&quot;\n\nThis is your last step. Give your answer now, &quot;
-                        &quot;using what you have found.&quot;)
-
-        reply = read_reply(ask_model(history, system=system))
+            history += (&quot;\n\nThis is your last step. Give your answer&quot;
+                        &quot; now, using what you have found.&quot;)
+        reply = read_reply(ask_model(
+            history, system=system,
+            model=load_models().answer, check=read_reply,
+            on_text=lambda text: tell({&quot;text&quot;: partial_answer(text)})))
         if &quot;answer&quot; in reply:
             return reply
-        history += run_tool(reply)
+        history += run_tool(reply, tell)
 
     return {&quot;answer&quot;: f&quot;I stopped after {MAX_STEPS} steps.&quot;, &quot;found&quot;: None}</code></pre><ul class="notes">
 <li><code>system</code> is the rulebook. The graph is a switch, so the same agent can be tested with and without it.</li>
 <li><code>history</code> is the agent's only memory. The whole of it is sent on every call.</li>
 <li><code>read_reply</code> pulls the JSON out of Claude's reply, even if there are extra words around it.</li>
+<li><code>check=read_reply</code> means a badly formatted reply raises an error and is never saved.</li>
+<li><code>tell</code> reports each step and the half-written answer to the web page. In the terminal and the tests it does nothing.</li>
 <li><code>run_tool</code> runs the search or the graph lookup and returns the result as text.</li>
 </ul>
 <h3>The rules the model gets</h3>
@@ -115,12 +120,51 @@ def run_agent(question, use_graph=False):
 </ul>
 </div>
 </div></section>
+<section id="web" class="topic"><div class="in">
+<div class="about"><h2>The web page</h2><p>From your question to the words on the screen.</p></div>
+<div class="body">
+<h3>What happens when you ask</h3>
+<ol class="steps">
+<li>The page sends the question, with the earlier questions and answers of that chat, to <code>/ask</code>.</li>
+<li>If it is a follow-up, <code>full_question()</code> rewrites it. The page shows “Understood as: ...”.</li>
+<li>The agent runs in a background thread and puts each event in a queue.</li>
+<li>The server sends each event to the page at once, one line of JSON at a time:<pre tabindex="0"><code>{&quot;step&quot;: &quot;Looking up H3 in the graph&quot;}
+{&quot;text&quot;: &quot;Two of your papers...&quot;}
+{&quot;answer&quot;: &quot;Two of your papers ... [HBF Sucks, page 12]&quot;, &quot;found&quot;: true}</code></pre></li>
+<li>The live text is a preview. The last line is the checked answer, and it replaces the preview.</li>
+</ol>
+<h3>The server's addresses</h3>
+<dl class="terms">
+<dt><code>/</code></dt><dd><span>The page.</span></dd>
+<dt><code>/ask</code></dt><dd><span>Sends a question and streams back the answer.</span></dd>
+<dt><code>/map</code></dt><dd><span>Positions, links and judgements for the map.</span></dd>
+<dt><code>/paper/NAME</code></dt><dd><span>One PDF. Adding <code>#page=4</code> makes the browser open that page.</span></dd>
+<dt><code>/add</code></dt><dd><span>Adds a PDF to search, the graph and the map.</span></dd>
+<dt><code>/models</code></dt><dd><span>Reads or saves which model does which job.</span></dd>
+</dl>
+</div>
+</div></section>
+<section id="map" class="topic"><div class="in">
+<div class="about"><h2>The map</h2><p>How a paper gets its place and its lines.</p></div>
+<div class="body">
+<ol class="steps">
+<li><b>Average</b> the embeddings of a paper's passages, so each paper has one list of 384 numbers.</li>
+<li><b>Squeeze</b> those to two numbers with PCA. That is the dot's place on the screen.</li>
+<li><b>Find the closest papers</b> from all 384 numbers, after subtracting the average paper so that what they all share doesn't count.</li>
+<li><b>Draw lines</b> between papers with shared facts. A thing found in few papers counts more: its weight is log(number of papers ÷ papers that have it).</li>
+<li><b>Judge:</b> Claude reads the first page of a paper and of up to five close ones, and says how they relate, with a quote from each.</li>
+</ol>
+<p><b>Its limit:</b> the judge sees only first pages, so it compares main claims and not details in the results.</p>
+</div>
+</div></section>
 <section id="data" class="topic"><div class="in">
 <div class="about"><h2>What gets saved</h2><p>Plain files that you can open and read.</p></div>
 <div class="body">
 <h3>A passage</h3><p>In <code>index/chunks.json</code>. Row 0 of <code>vectors.npy</code> belongs to passage 0, row 1 to passage 1, and so on.</p><pre tabindex="0"><code>{&quot;paper&quot;: &quot;vLLM&quot;, &quot;page&quot;: 4, &quot;text&quot;: &quot;...200 words...&quot;}</code></pre>
 <h3>A fact</h3><p>In <code>index/graph.json</code>. The relation is always one of seven: uses, stores data in, compares with, improves, limited by, part of, cites.</p><pre tabindex="0"><code>{&quot;from&quot;: &quot;H3&quot;, &quot;relation&quot;: &quot;uses&quot;, &quot;to&quot;: &quot;double buffering&quot;,
  &quot;page&quot;: 4, &quot;paper&quot;: &quot;SK_Hynix-H3&quot;}</code></pre>
+<h3>A judgement</h3><p>In <code>index/relations.json</code>. The type is one of five: builds on, same problem, disagrees, compares with, weak link. The page shows it only if <code>checked</code> is true, which means both quotes were found.</p><pre tabindex="0"><code>{&quot;a&quot;: &quot;...&quot;, &quot;b&quot;: &quot;...&quot;, &quot;type&quot;: &quot;disagrees&quot;, &quot;reason&quot;: &quot;...&quot;,
+ &quot;quotes&quot;: [&quot;...&quot;, &quot;...&quot;], &quot;checked&quot;: true}</code></pre>
 <h3>A final answer</h3><p><code>found</code> is true for an answer, false for “not in the papers”, and empty if the agent gave up.</p><pre tabindex="0"><code>{&quot;answer&quot;: &quot;... [vLLM, page 4]&quot;, &quot;found&quot;: true}</code></pre>
 <h3>A test question</h3><p>For a question with no answer in the papers, <code>paper</code> is <code>null</code>. For one that needs several papers, <code>sources</code> lists each paper with its right pages.</p><pre tabindex="0"><code>{&quot;question&quot;: &quot;What is the default block size in vLLM?&quot;,
  &quot;must_say&quot;: [&quot;16&quot;], &quot;paper&quot;: &quot;vLLM&quot;, &quot;pages&quot;: [12]}</code></pre>
@@ -129,21 +173,22 @@ def run_agent(question, use_graph=False):
 <section id="files" class="topic"><div class="in">
 <div class="about"><h2>Every file</h2><p>What each one does.</p></div>
 <div class="body">
-<h3>models/</h3><dl class="terms files"><dt><code>claude_code.py</code></dt><dd><span>Runs the <code>claude -p</code> command safely and returns its reply.</span></dd><dt><code>ask_model.py</code></dt><dd><span>The one function every model call goes through. Checks for a saved answer first.</span></dd></dl><h3>tools/</h3><dl class="terms files"><dt><code>read_pdf.py</code></dt><dd><span>PDF to clean text, one entry per page.</span></dd><dt><code>chunk.py</code></dt><dd><span>Pages to 200-word passages.</span></dd><dt><code>embed.py</code></dt><dd><span>Loads the local embedding model.</span></dd><dt><code>search.py</code></dt><dd><span><code>search_papers()</code>, the agent's first tool. Combines meaning and keywords.</span></dd><dt><code>build_graph.py</code></dt><dd><span>Asks Claude for a paper's facts and checks them against the page.</span></dd><dt><code>graph.py</code></dt><dd><span><code>lookup_graph()</code>, the agent's second tool.</span></dd><dt><code>add_papers.py</code></dt><dd><span>One command that reads, splits, embeds and pulls facts from new PDFs only.</span></dd><dt><code>paper_map.py</code></dt><dd><span>Works out where each paper sits on the map. In progress.</span></dd></dl><h3>harness/</h3><dl class="terms files"><dt><code>agent.py</code></dt><dd><span>The rules for the model and the agent loop.</span></dd></dl><h3>eval/</h3><dl class="terms files"><dt><code>questions.json</code></dt><dd><span>25 questions used while building.</span></dd><dt><code>fresh.json</code></dt><dd><span>9 questions kept aside for a fair test.</span></dd><dt><code>run_eval.py</code></dt><dd><span>Asks every question and scores the answers.</span></dd></dl><h3>Kept out of git</h3><dl class="terms files"><dt><code>papers/</code></dt><dd><span>The PDFs.</span></dd><dt><code>index/</code></dt><dd><span>Passages, vectors and the graph.</span></dd><dt><code>results/</code></dt><dd><span>Saved model replies and test output.</span></dd></dl>
+<h3>models/</h3><dl class="terms files"><dt><code>claude_code.py</code></dt><dd><span>Runs the <code>claude -p</code> command safely and passes on the text as it is written.</span></dd><dt><code>ask_model.py</code></dt><dd><span>The one function every model call goes through. Looks for a saved answer first, and checks a new one before saving it.</span></dd><dt><code>settings.py</code></dt><dd><span>Which model does which job: answer, graph, judge and rewrite.</span></dd></dl><h3>tools/</h3><dl class="terms files"><dt><code>read_pdf.py</code></dt><dd><span>PDF to clean text, one entry per page.</span></dd><dt><code>chunk.py</code></dt><dd><span>Pages to 200-word passages.</span></dd><dt><code>embed.py</code></dt><dd><span>Loads the local embedding model.</span></dd><dt><code>search.py</code></dt><dd><span><code>search_papers()</code>, the agent's first tool. Combines meaning and keywords.</span></dd><dt><code>build_graph.py</code></dt><dd><span>Asks Claude for a paper's facts and checks them against the page.</span></dd><dt><code>graph.py</code></dt><dd><span><code>lookup_graph()</code>, the agent's second tool.</span></dd><dt><code>add_papers.py</code></dt><dd><span>Reads, splits, embeds and pulls facts from new PDFs only.</span></dd><dt><code>paper_map.py</code></dt><dd><span>Works out where each paper sits on the map and what links them.</span></dd><dt><code>relate.py</code></dt><dd><span>Asks Claude how the closest papers relate, and checks its quotes.</span></dd></dl><h3>harness/</h3><dl class="terms files"><dt><code>agent.py</code></dt><dd><span>The rules for the model and the agent loop.</span></dd><dt><code>chat.py</code></dt><dd><span>Rewrites a follow-up so it makes sense on its own.</span></dd></dl><h3>web/</h3><dl class="terms files"><dt><code>server.py</code></dt><dd><span>The FastAPI server: chat, map, papers and settings.</span></dd><dt><code>index.html</code></dt><dd><span>The page itself. Chats are kept in the browser.</span></dd></dl><h3>eval/</h3><dl class="terms files"><dt><code>questions.json</code></dt><dd><span>25 questions used while building.</span></dd><dt><code>fresh.json</code></dt><dd><span>9 questions kept aside for a fair test.</span></dd><dt><code>run_eval.py</code></dt><dd><span>Asks every question and scores the answers.</span></dd></dl><h3>Being tested</h3><dl class="terms files"><dt><code>mcp_server.py</code></dt><dd><span>Offers <code>list_papers</code>, <code>search_papers</code> and <code>lookup_graph</code> to other AI apps. No model calls inside.</span></dd></dl><h3>Kept out of git</h3><dl class="terms files"><dt><code>papers/</code></dt><dd><span>The PDFs.</span></dd><dt><code>index/</code></dt><dd><span>Passages, vectors, the graph, judgements and model choices.</span></dd><dt><code>results/</code></dt><dd><span>Saved model replies and test output.</span></dd></dl>
 </div>
 </div></section>
 <section id="commands" class="topic"><div class="in">
 <div class="about"><h2>How to run it</h2><p>The commands for everyday use.</p></div>
 <div class="body">
-<p>Run these in the project folder, after <code>source .venv/bin/activate</code>. It needs Python, the <code>pypdf</code> and <code>fastembed</code> packages, and Claude Code signed in.</p>
-<h3>Add new papers</h3><p>Put the PDFs in <code>papers/</code> first. It lists what is new and asks before using any model calls.</p><pre tabindex="0"><code>python -m tools.add_papers</code></pre><h3>Ask a question</h3><pre tabindex="0"><code>python -m harness.agent &quot;Which of my papers cite Orca?&quot; --graph</code></pre><h3>Try one tool alone, with no model calls</h3><pre tabindex="0"><code>python -m tools.search &quot;512 GB capacity per HBF stack&quot;
+<p>Run these in the project folder, after <code>source .venv/bin/activate</code>. It needs Python 3.12 or newer, the packages in <code>requirements.txt</code>, and Claude Code signed in.</p>
+<h3>Open the web page</h3><p>Then go to <code>127.0.0.1:8000</code>. Stop it with Ctrl+C.</p><pre tabindex="0"><code>python -m uvicorn web.server:app --port 8000</code></pre>
+<h3>Add new papers</h3><p>Put the PDFs in <code>papers/</code> first. It lists what is new and asks before using any model calls.</p><pre tabindex="0"><code>python -m tools.add_papers</code></pre><h3>Compare the papers with each other</h3><p>At most one model call per paper.</p><pre tabindex="0"><code>python -m tools.relate</code></pre><h3>Ask from the terminal</h3><pre tabindex="0"><code>python -m harness.agent &quot;Which of my papers cite Orca?&quot; --graph</code></pre><h3>Try one tool alone, with no model calls</h3><pre tabindex="0"><code>python -m tools.search &quot;512 GB capacity per HBF stack&quot;
 python -m tools.graph &quot;H3&quot;</code></pre><h3>Run the tests</h3><p>Leave out <code>--graph</code> to test search alone. Leave out <code>--fresh</code> to use the older questions.</p><pre tabindex="0"><code>python -m eval.run_eval --fresh --graph</code></pre>
 </div>
 </div></section>
 <section id="terms" class="topic"><div class="in">
 <div class="about"><h2>Words to know</h2><p>Each in one line.</p></div>
 <div class="body">
-<dl class="terms"><dt>Agent</dt><dd>A program where the model decides the next step and code carries it out, again and again.</dd><dt>Chunk, or passage</dt><dd>A small piece of a paper that search can return.</dd><dt>Context</dt><dd>Everything the model is sent in one call.</dd><dt>Cosine similarity</dt><dd>How close two embeddings point in the same direction. Here it equals the dot product, because every embedding has length 1.</dd><dt>Embedding</dt><dd>A list of numbers that stands for the meaning of a text.</dd><dt>Hallucination</dt><dd>When a model states something that isn't true or isn't in its sources.</dd><dt>Harness</dt><dd>The code around the model that runs tools and keeps control.</dd><dt>Held-out test</dt><dd>Questions never used for improving the system.</dd><dt>Hybrid search</dt><dd>Searching by meaning and by exact words, then combining both.</dd><dt>Knowledge graph</dt><dd>Facts stored as links between named things.</dd><dt>MCP</dt><dd>A standard way for AI apps to use someone else's tools.</dd><dt>PCA</dt><dd>A way to squeeze many numbers into two while keeping as much of the spread as possible. Used for the map.</dd><dt>Prompt injection</dt><dd>Text in a document that tries to give the model orders.</dd><dt>RAG</dt><dd>Retrieval-augmented generation: find relevant text first, then let the model answer from it.</dd><dt>Reciprocal rank fusion</dt><dd>Combining two ranked lists by each item's place, not its score.</dd><dt>Token</dt><dd>A word or part of a word, the unit a model reads and writes.</dd></dl>
+<dl class="terms"><dt>Agent</dt><dd>A program where the model decides the next step and code carries it out, again and again.</dd><dt>Chunk, or passage</dt><dd>A small piece of a paper that search can return.</dd><dt>Context</dt><dd>Everything the model is sent in one call.</dd><dt>Cosine similarity</dt><dd>How close two embeddings point in the same direction. Here it equals the dot product, because every embedding has length 1.</dd><dt>Embedding</dt><dd>A list of numbers that stands for the meaning of a text.</dd><dt>Hallucination</dt><dd>When a model states something that isn't true or isn't in its sources.</dd><dt>Harness</dt><dd>The code around the model that runs tools and keeps control.</dd><dt>Held-out test</dt><dd>Questions never used for improving the system.</dd><dt>FastAPI</dt><dd>A Python library for building web servers.</dd><dt>Hybrid search</dt><dd>Searching by meaning and by exact words, then combining both.</dd><dt>Knowledge graph</dt><dd>Facts stored as links between named things.</dd><dt>MCP</dt><dd>A standard way for AI apps to use someone else's tools.</dd><dt>PCA</dt><dd>A way to squeeze many numbers into two while keeping as much of the spread as possible. Used for the map.</dd><dt>Prompt injection</dt><dd>Text in a document that tries to give the model orders.</dd><dt>RAG</dt><dd>Retrieval-augmented generation: find relevant text first, then let the model answer from it.</dd><dt>Reciprocal rank fusion</dt><dd>Combining two ranked lists by each item's place, not its score.</dd><dt>Retrieve and rerank</dt><dd>A cheap step picks a few candidates, then a careful one judges them.</dd><dt>Streaming</dt><dd>Showing the text as it is written, before it is complete.</dd><dt>Token</dt><dd>A word or part of a word, the unit a model reads and writes.</dd></dl>
 </div>
 </div></section>
 </main>

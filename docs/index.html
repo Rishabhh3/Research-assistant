@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Memory paper assistant</title>
-<meta name="description" content="A command-line assistant that answers questions over computer-architecture papers and names the paper and page behind each answer.">
+<meta name="description" content="An assistant that answers questions over computer-architecture papers and names the paper and page behind each answer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
@@ -16,8 +16,8 @@
 <header><div class="in">
 <div>
 <h1>Ask a stack of memory papers. Get the page to check.</h1>
-<p>A command-line assistant that answers questions over 12 papers on memory for large language models. Answers name the paper and page they came from. If the papers don't contain the answer, it is told to say so.</p>
-<nav aria-label="Page sections"><a href="#results">Results</a><a href="#how">How it works</a><a href="#lessons">Lessons</a><a href="#papers">Papers</a><a href="#status">Status</a><a href="how.html">Full walkthrough</a><a href="why.html">Why it's built this way</a></nav>
+<p>It answers questions over research papers on memory for large language models, and names the paper and page behind each answer. If the papers don't contain the answer, it is told to say so. Tested on 12 papers.</p>
+<nav aria-label="Page sections"><a href="https://github.com/Rishabhh3/Research-assistant">Code on GitHub</a><a href="#results">Results</a><a href="#how">How it works</a><a href="#lessons">Lessons</a><a href="#papers">Papers</a><a href="#status">Status</a><a href="how.html">Full walkthrough</a><a href="why.html">Why it's built this way</a></nav>
 </div>
 <figure>
 <div class="controls" id="controls" hidden>
@@ -65,13 +65,13 @@
 <h2>A knowledge graph helped it find more of the right papers</h2>
 <p class="lede">Both versions answered the same nine questions, which were never used for tuning. One had only paper search. The other could also look things up in a graph of facts taken from the papers.</p>
 <div class="metrics"><div class="metric"><h3>Papers cited</h3><p>Five questions need several papers each, 18 in total.</p><dl><dt>With graph</dt><dd><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i><i></i></span><b>14 of 18</b></dd><dt>Search only</dt><dd class="s"><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>8 of 18</b></dd></dl></div><div class="metric"><h3>Right answers</h3><p>All nine questions.</p><dl><dt>With graph</dt><dd><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i></span><b>9 of 9</b></dd><dt>Search only</dt><dd class="s"><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i></span><b>8 of 9</b></dd></dl></div><div class="metric"><h3>Right pages</h3><p>Every needed paper must be cited with a correct page.</p><dl><dt>With graph</dt><dd><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i></span><b>6 of 9</b></dd><dt>Search only</dt><dd class="s"><span class="cells" aria-hidden="true"><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i class=y></i><i></i><i></i><i></i><i></i></span><b>5 of 9</b></dd></dl></div></div>
-<p class="note">This is a small test: nine questions, 12 papers, one run of each version. On the other four questions, three facts from a single paper and one that the papers cannot answer, both versions scored four out of four, so the gain is on questions that span several papers.</p>
+<p class="note">This is a small test: nine questions, 12 papers, one run of each version, all with Claude Sonnet. On the other four questions, three facts from a single paper and one that the papers cannot answer, both versions scored four out of four, so the gain is on questions that span several papers.</p>
 </div></section>
 <section id="how" class="how"><div class="in">
 <h2>The model picks the next step. Plain Python runs it.</h2>
 <p class="lede">Each choice, its reason and what it cost are on <a href="why.html">Why it's built this way</a>. The <a href="how.html">full walkthrough</a> follows one real question through the code.</p>
 <ol class="flow" id="flow">
-<li data-part="question"><h3>Question</h3><p>Typed in the terminal.</p></li>
+<li data-part="question"><h3>Question</h3><p>From the web page or the terminal.</p></li>
 <li data-part="loop"><h3>Agent loop, at most five steps</h3><p>Claude asks for one tool at a time. The Python code runs the tool, sends back the result, and repeats until Claude can answer.</p>
 <div class="tools"><div data-part="search"><h3>Paper search</h3><p>Finds the five best passages by keyword and by meaning.</p></div><div data-part="graph"><h3>Graph lookup</h3><p>Lists facts about a name across all papers, with pages.</p></div></div></li>
 <li data-part="answer"><h3>Answer</h3><p>With paper and page, or “not in the papers”.</p></li>
@@ -84,7 +84,9 @@
 <div><h3>Reading the papers</h3><p>Each PDF is split into passages of 200 words that overlap by 40. A passage never crosses a page, so its page number is always known. The 12 papers give about 740 passages.</p></div>
 <div><h3>Building the graph</h3><p>One model call per paper pulls out facts such as which system uses which memory. A fact is kept only if both names really appear on the page it points to.</p></div>
 <div><h3>No agent framework</h3><p>The loop, the search and the scoring are written directly in Python. Passage vectors sit in a NumPy file and the graph in a JSON file, which is enough at this size.</p></div>
-<div><h3>Runs on your own computer</h3><p>The text-matching model is free and local. Answers come from Claude through the user's own Claude Code login. Model replies are saved, so the same call is not made twice.</p></div>
+<div><h3>A chat page</h3><p>Answers appear as they are written, and each cited page opens the paper at that page. Follow-up questions work too: “which papers cite it?” is first rewritten into a full question, and the page shows how it was understood.</p></div>
+<div><h3>A map of the papers</h3><p>Papers with similar text sit close together, and lines show shared facts. Claude also judges how the closest papers relate, such as “builds on” or “disagrees”. Each judgement needs a quote from both papers, checked by code.</p></div>
+<div><h3>Runs on your own computer</h3><p>The text-matching model is free and local. Answers come from Claude through the user's own Claude Code login, so the text needed for an answer is sent to Claude. Replies are saved, so the same call is not made twice.</p></div>
 </div>
 </div></section>
 <section id="lessons"><div class="in">
@@ -96,7 +98,7 @@
 </div>
 </div></section>
 <section id="papers"><div class="in">
-<h2>The 12 papers it reads</h2>
+<h2>The 12 papers it was tested on</h2>
 <p class="lede">They cover where to keep the KV cache, the working memory a language model builds up as it writes, when it no longer fits in fast GPU memory. HBM is stacked fast memory, HBF is stacked flash, and RRAM is a memory that keeps data without power. The PDFs are not shared here.</p>
 <ul class="papers"><li data-paper="vLLM"><a href="https://arxiv.org/abs/2309.06180">vLLM / PagedAttention</a><span>Manages the KV cache in GPU memory</span></li>
 <li data-paper="FlexGen"><a href="https://arxiv.org/abs/2303.06865">FlexGen</a><span>Splits weights and KV cache across GPU, CPU and disk</span></li>
@@ -114,10 +116,10 @@
 <section id="status" class="next"><div class="in">
 <h2>What works now, and what comes next</h2>
 <div class="two">
-<div><h3>Working</h3><p>Reading papers, paper search, the agent loop, the knowledge graph, adding new papers with one command, and the test sets.</p></div>
-<div><h3>In progress</h3><p>A local web page that maps the papers by similarity and shows what links them.</p></div>
-<div><h3>Planned</h3><p>A README and a clean-up for open source, then an MCP server so that other AI apps can use the same tools.</p></div>
-<div><h3>Code</h3><p id="code-link">Not public yet.</p></div>
+<div><h3>Working</h3><p>Paper search, the knowledge graph, the agent loop, the test sets, and a web page with chat, a map, adding papers, and a choice of model for each job.</p></div>
+<div><h3>Being tested</h3><p>An MCP server, which lets other AI apps use the same paper search and graph.</p></div>
+<div><h3>Next</h3><p>More test questions, repeated runs, and the same test with a cheaper model.</p></div>
+<div><h3>Code</h3><p><a href="https://github.com/Rishabhh3/Research-assistant">Read it on GitHub</a>. It has an MIT licence, and the README explains how to run it with your own papers.</p></div>
 </div>
 </div></section>
 </main>
