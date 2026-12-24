@@ -74,9 +74,9 @@ def show_earlier(earlier):
             "such as what \"it\" is. It is not a source. Search the papers again for every fact.\n\n")
 
 
-def run_agent(question, use_graph=False, tell=lambda event: None, earlier=()):
+def run_agent(question, use_graph=False, tell=lambda event: None):
     system = SYSTEM + GRAPH_TOOL if use_graph else SYSTEM
-    history = show_earlier(earlier) + f"Question: {question}"
+    history = f"Question: {question}"
     for step in range(MAX_STEPS):
         if step == MAX_STEPS - 1:
             history += "\n\nThis is your last step. Give your answer now, using what you have found."

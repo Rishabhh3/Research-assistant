@@ -37,6 +37,7 @@
   article { max-width: 720px; margin: 0 auto 32px; overflow-wrap: anywhere; }
   .question { width: fit-content; max-width: 80%; box-sizing: border-box; margin: 0 0 20px auto; padding: 10px 18px; border-radius: 20px; background: var(--hover); color: var(--ink); white-space: pre-wrap; }
   article p { white-space: pre-wrap; }
+  .asked { font-size: 14px; margin-bottom: 12px; }
   .answer { color: var(--ink); }
   #ask { width: 100%; max-width: 760px; box-sizing: border-box; margin: 0 auto; padding: 0 20px 12px; }
   #ask div { display: flex; align-items: end; gap: 8px; padding: 8px 8px 8px 18px; border: 1px solid var(--line); border-radius: 26px; }
@@ -90,6 +91,7 @@
         <label>Answers <select name="answer"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
         <label>Graph facts <select name="graph"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
         <label>Judging papers <select name="judge"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+        <label>Follow-ups <select name="rewrite"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
         <button>Save</button> <span id="saved" role="status"></span>
       </form>
     </details>
@@ -231,7 +233,7 @@ function choose(name) {
 
 // ---------- Chats ----------
 
-const HINT = "Follow-up questions work. The assistant sees the last 3 questions and answers of this chat.";
+const HINT = "Follow-up questions work. The assistant uses this whole chat to understand them.";
 const chatView = document.getElementById("chat"), mapView = document.getElementById("mapview");
 const messages = document.getElementById("messages"), note = document.getElementById("note");
 const form = document.getElementById("ask"), box = document.getElementById("question"), send = document.getElementById("send");
@@ -279,6 +281,7 @@ function drawMessages() {
   for (const m of current || []) {
     const item = write("article", "", messages);
     write("p", m.question, item).className = "question";
+    if (m.asked) write("p", "Understood as: " + m.asked, item).className = "asked";
     const answer = write("p", "", item);
     if (m.answer) {
       answer.className = "answer";
@@ -322,7 +325,7 @@ form.onsubmit = async event => {
   if (!message.question || send.disabled) return;
   if (!current) chats.unshift(current = []);
   const chat = current;     // the user may open another chat while this one waits
-  const earlier = chat.slice(-3);   // the last 3 questions and answers, so "it" makes sense
+  const earlier = chat.map(m => ({ question: m.asked || m.question, answer: m.answer }));   // the whole chat, so "it" makes sense
   chat.push(message);
   box.value = "";
   send.disabled = true;
@@ -337,6 +340,7 @@ form.onsubmit = async event => {
     });
     for await (const piece of readLines(reply.body)) {
       if (piece.step) live.steps.push(piece.step);
+      if (piece.asked) { message.asked = piece.asked; if (current === chat) drawMessages(); }
       if (piece.text) live.text = piece.text;
       if (piece.answer) message.answer = piece.answer;
       else drawPiece(chat);

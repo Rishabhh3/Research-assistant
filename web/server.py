@@ -8,6 +8,7 @@ from threading import Thread
 from fastapi import Body, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
+from harness.chat import full_question
 
 from harness.agent import run_agent
 from tools.add_papers import GRAPH, add_to_graph, add_to_search, load
@@ -56,7 +57,10 @@ def ask(q: Question):
 
     def work():
         try:
-            events.put(run_agent(q.question, use_graph=True, tell=events.put, earlier=q.earlier))
+            question = full_question(q.question, q.earlier)
+            if question != q.question:
+                events.put({"asked": question})  # show how the follow-up was understood
+            events.put(run_agent(question, use_graph=True, tell=events.put))
         except Exception as error:
             events.put({"answer": f"Something went wrong: {error}", "found": None})
         events.put(None)  # the end

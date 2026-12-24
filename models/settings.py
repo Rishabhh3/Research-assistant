@@ -11,6 +11,7 @@ class Models(BaseModel):
     answer: Model = "sonnet"
     graph: Model = "sonnet"
     judge: Model = "sonnet"
+    rewrite: Model = "haiku"
 
 
 def load_models():
