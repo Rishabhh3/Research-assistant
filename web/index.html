@@ -4,9 +4,9 @@
 <meta name="viewport" content="width=device-width">
 <title>Map of my papers</title>
 <style>
-  :root { color-scheme: light dark; --page: #fff; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; }
+  :root { color-scheme: light dark; --page: #fff; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; --clash: #f47230; }
   @media (prefers-color-scheme: dark) {
-    :root { --page: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #555; --mark: #338ced; }
+    :root { --page: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #555; --mark: #338ced; --clash: #e76624; }
   }
   body { margin: 0; height: 100vh; display: flex; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
   svg { flex: 1; min-width: 0; }
@@ -17,6 +17,9 @@
   ul { padding-left: 18px; }
   line { stroke: var(--line); }
   line.on { stroke: var(--mark); }
+  line.clash { stroke: var(--clash); stroke-dasharray: 8 5; }
+  .type { color: var(--ink); font-weight: 600; }
+  .quote { font-size: 13px; font-style: italic; }
   g { cursor: pointer; outline: none; }
   circle { fill: var(--mark); stroke: var(--page); stroke-width: 2; }
   g.on circle, g:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
@@ -30,6 +33,8 @@
 const map = document.getElementById("map"), info = document.getElementById("info");
 const short = name => name.replaceAll("_", " ").replace(/^(.{26}).{3,}$/, "$1...");
 const linksOf = name => data.links.filter(l => l.a === name || l.b === name);
+const same = (r, a, b) => (r.a === a && r.b === b) || (r.a === b && r.b === a);
+const judged = (a, b) => data.relations.find(r => same(r, a, b));
 let data, chosen = null;
 
 function draw(tag, attributes, parent) {
@@ -57,10 +62,11 @@ function place(papers) {
 function drawMap() {
   map.replaceChildren();
   const at = place(data.papers);
-  const lines = chosen ? linksOf(chosen) : data.links.slice(0, 15);
+  const clashes = l => judged(l.a, l.b)?.type === "disagrees";
+  const lines = chosen ? linksOf(chosen) : data.links.filter((l, i) => i < 15 || clashes(l));
   for (const l of lines) {
     draw("line", { x1: at[l.a].x, y1: at[l.a].y, x2: at[l.b].x, y2: at[l.b].y,
-                   "stroke-width": Math.min(1 + l.strength / 2, 7), class: chosen ? "on" : "" }, map);
+                   "stroke-width": Math.min(1 + l.strength / 2, 7), class: clashes(l) ? "clash" : chosen ? "on" : "" }, map);
   }
   const near = new Set(lines.flatMap(l => [l.a, l.b]));
   for (const p of data.papers) {
@@ -81,14 +87,23 @@ function choose(name) {
     write("h1", "Map of my papers");
     write("p", `${data.papers.length} papers. Dots close together are about similar things.`);
     write("p", "Lines join papers that share something in the graph. The 15 strongest are shown.");
+    write("p", "Orange dashed lines join papers that disagree, in Claude's judgement.");
     write("p", "Click a paper to see why it is related to the others.");
     return;
   }
   write("h1", name.replaceAll("_", " "));
   write("p", "Closest in meaning: " + data.papers.find(p => p.name === name).closest.map(short).join(", "));
-  for (const l of linksOf(name).slice(0, 6)) {
+  const isJudged = l => judged(l.a, l.b) ? 1 : 0;
+  for (const l of linksOf(name).sort((x, y) => isJudged(y) - isJudged(x)).slice(0, 8)) {
     const other = l.a === name ? l.b : l.a, [mine, theirs] = l.a === name ? [0, 1] : [1, 0];
     write("h2", short(other));
+    const r = judged(name, other);
+    if (r) {
+      write("p", r.type).className = "type";
+      write("p", r.reason);
+      write("p", `${short(r.a)}, page 1: "${r.quotes[0]}"`).className = "quote";
+      write("p", `${short(r.b)}, page 1: "${r.quotes[1]}"`).className = "quote";
+    }
     const list = write("ul", "");
     for (const s of l.shared.slice(0, 5)) {
       write("li", `${s.thing} (page ${s.pages[mine]} here, page ${s.pages[theirs]} there)`, list);

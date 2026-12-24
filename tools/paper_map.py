@@ -66,7 +66,9 @@ def build_map():
         order = [j for j in np.argsort(similar[i])[::-1] if j != i]
         papers.append({"name": name, "x": float(points[i, 0]), "y": float(points[i, 1]),
                        "closest": [names[j] for j in order[:3]]})
-    return {"papers": papers, "links": find_links(names, load("index/graph.json"))}
+    judged = Path("index/relations.json")
+    relations = [r for r in load(judged) if r["checked"]] if judged.exists() else []
+    return {"papers": papers, "links": find_links(names, load("index/graph.json")), "relations": relations}
 
 
 if __name__ == "__main__":
