@@ -4,7 +4,7 @@ from pathlib import Path
 
 from models.claude_code import call
 
-def ask_model(prompt, system="You are a helpful assistant.", model="sonnet", check=None):
+def ask_model(prompt, system="You are a helpful assistant.", model="sonnet", check=None, on_text=None):
     question = {"prompt": prompt, "system": system, "model": model}
     name = hashlib.sha256(json.dumps(question).encode()).hexdigest()
     file = Path("results") / f"{name}.json"
@@ -14,7 +14,7 @@ def ask_model(prompt, system="You are a helpful assistant.", model="sonnet", che
         return json.loads(file.read_text(encoding="utf-8"))["answer"]
 
     print("[model call]")
-    answer = call(prompt, system, model)
+    answer = call(prompt, system, model, on_text)
 
     if check:
         check(answer)  # a badly formatted reply gives an error here, so it is never saved

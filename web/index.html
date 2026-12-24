@@ -2,19 +2,58 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Map of my papers</title>
+<title>Research assistant</title>
 <style>
-  :root { color-scheme: light dark; --page: #fff; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; --link: #1a62b8; --clash: #f47230; }
+  :root { color-scheme: light dark; --page: #fff; --side: #f7f7f7; --hover: #e9e9e9; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; --link: #1a62b8; --clash: #f47230; }
   @media (prefers-color-scheme: dark) {
-    :root { --page: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #555; --mark: #338ced; --link: #7db4f5; --clash: #e76624; }
+    :root { --page: #212121; --side: #181818; --hover: #303030; --ink: #efefef; --soft: #a8a8a8; --line: #555; --mark: #338ced; --link: #7db4f5; --clash: #e76624; }
   }
-  body { margin: 0; height: 100vh; display: flex; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
-  svg { flex: 1; min-width: 0; }
-  aside { width: 340px; padding: 20px; overflow-y: auto; border-left: 1px solid var(--line); overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: flex; background: var(--page); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
   h1 { font-size: 20px; margin: 0 0 8px; }
   h2 { font-size: 15px; margin: 20px 0 4px; }
   p, li { color: var(--soft); margin: 4px 0; }
   ul { padding-left: 18px; }
+  a { color: var(--link); }
+  button, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* Left: chats and settings */
+  nav { flex: none; width: 260px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; background: var(--side); font-size: 14px; }
+  nav > button, #chats button { width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; text-align: left;
+                                overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav button:hover, nav [aria-current=true] { background: var(--hover) !important; }
+  nav h2 { font-size: 12px; color: var(--soft); margin: 20px 12px 4px; }
+  #chats { flex: 1; overflow-y: auto; }
+  #settings { padding: 12px 12px 0; border-top: 1px solid var(--line); }
+  #file { width: 100%; }
+  summary { cursor: pointer; margin-top: 8px; font-weight: 600; }
+  #models label { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
+  #menu { display: none; }
+
+  /* Middle: the conversation */
+  #chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #messages { flex: 1; overflow-y: auto; padding: 24px 20px; }
+  article { max-width: 720px; margin: 0 auto 32px; overflow-wrap: anywhere; }
+  .question { width: fit-content; max-width: 80%; box-sizing: border-box; margin: 0 0 20px auto; padding: 10px 18px; border-radius: 20px; background: var(--hover); color: var(--ink); white-space: pre-wrap; }
+  article p { white-space: pre-wrap; }
+  .answer { color: var(--ink); }
+  #ask { width: 100%; max-width: 760px; box-sizing: border-box; margin: 0 auto; padding: 0 20px 12px; }
+  #ask div { display: flex; align-items: end; gap: 8px; padding: 8px 8px 8px 18px; border: 1px solid var(--line); border-radius: 26px; }
+  #ask div:focus-within { border-color: var(--mark); }
+  #question { flex: 1; min-width: 0; max-height: 200px; padding: 5px 0; border: 0; outline: 0; background: none; resize: none; field-sizing: content; }
+  #send { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--ink); color: var(--page); }
+  #send:disabled { opacity: 0.4; cursor: default; }
+  #ask p { font-size: 13px; text-align: center; }
+  #hello { display: none; }
+  .new #messages { display: none; }
+  .new { justify-content: center; }
+  .new #hello { display: block; font-size: 28px; font-weight: 500; text-align: center; margin: 0 20px 24px; }
+
+  /* The map */
+  #mapview { flex: 1; min-width: 0; display: flex; }
+  svg { flex: 1; min-width: 0; }
+  #info { width: 340px; box-sizing: border-box; padding: 20px; overflow-y: auto; border-left: 1px solid var(--line); overflow-wrap: anywhere; font-size: 15px; }
   line { stroke: var(--line); }
   line.on { stroke: var(--mark); }
   line.clash { stroke: var(--clash); stroke-dasharray: 8 5; }
@@ -25,36 +64,52 @@
   g.on circle, g:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
   g.faded { opacity: 0.3; }
   text { fill: var(--ink); font-size: 13px; paint-order: stroke; stroke: var(--page); stroke-width: 4; }
-  #info { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
-  label { color: var(--ink); font-weight: 600; }
-  textarea { width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; resize: vertical; }
-  button { font: inherit; padding: 4px 16px; }
-  details { margin-top: 12px; }
-  summary { cursor: pointer; font-weight: 600; }
-  #models label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; font-weight: 400; }
-  select { font: inherit; padding: 4px 8px; }
-  a { color: var(--link); }
-  .answer { color: var(--ink); white-space: pre-wrap; }
+
+  @media (max-width: 800px) {
+    body { flex-direction: column; }
+    #menu { display: block; align-self: start; margin: 8px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: none; }
+    nav { display: none; width: 100%; max-height: 70dvh; }
+    .menu nav { display: flex; }
+    #chat, #mapview { min-height: 0; }
+    #mapview { flex-direction: column; }
+    #info { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
+  }
 </style>
-<svg id="map" viewBox="0 0 1000 700"></svg>
-<aside>
+<button id="menu" aria-expanded="false">Menu</button>
+<nav>
+  <button id="new">+ New chat</button>
+  <button id="showmap">Map of my papers</button>
+  <h2>Chats</h2>
+  <div id="chats"></div>
+  <div id="settings">
+    <label for="file"><b>Add a paper</b></label>
+    <input id="file" type="file" accept="application/pdf">
+    <details>
+      <summary>Models</summary>
+      <form id="models" aria-label="Models">
+        <label>Answers <select name="answer"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+        <label>Graph facts <select name="graph"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+        <label>Judging papers <select name="judge"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+        <button>Save</button> <span id="saved" role="status"></span>
+      </form>
+    </details>
+  </div>
+</nav>
+<main id="chat" class="new">
+  <h1 id="hello">What do you want to know from your papers?</h1>
+  <div id="messages" role="log" aria-label="Conversation"></div>
   <form id="ask">
-    <label for="question">Ask your papers</label>
-    <textarea id="question" rows="3" required></textarea>
-    <button>Ask</button>
+    <div>
+      <textarea id="question" rows="1" required aria-label="Ask your papers" placeholder="Ask your papers"></textarea>
+      <button id="send" aria-label="Send">&uarr;</button>
+    </div>
+    <p id="note" role="status"></p>
   </form>
-  <p><label for="file">Add a paper</label> <input id="file" type="file" accept="application/pdf"></p>
-  <details>
-    <summary>Models</summary>
-    <form id="models" aria-label="Models">
-      <label>Answer questions <select name="answer"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
-      <label>Pull facts for the graph <select name="graph"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
-      <label>Judge how papers relate <select name="judge"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
-      <button>Save</button> <span id="saved" role="status"></span>
-    </form>
-  </details>
+</main>
+<section id="mapview" aria-label="Map of my papers" hidden>
+  <svg id="map"></svg>
   <div id="info"></div>
-</aside>
+</section>
 
 <script>
 const map = document.getElementById("map"), info = document.getElementById("info");
@@ -84,7 +139,8 @@ function pageLink(paper, page, text, parent) {
 
 function writeCited(text, parent) {
   // Turn "page 4" into a link when it is inside [brackets] and follows the name of a paper.
-  const names = data.papers.map(p => p.name).sort((a, b) => b.length - a.length);
+  const names = (data?.papers || []).map(p => p.name).sort((a, b) => b.length - a.length);
+  if (!names.length) return parent.append(text);
   const escaped = names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const parts = new RegExp(`(${escaped.join("|")})|(?:figure|fig\\.|table|section) *\\d+|((?:pages? *)?\\b\\d+)`, "gi");
   for (const piece of text.split(/(\[[^\]]*\])/)) {
@@ -107,11 +163,12 @@ function place(papers) {
     const low = Math.min(...values), high = Math.max(...values);
     return v => from + (v - low) / (high - low || 1) * (to - from);
   };
-  const x = scale(papers.map(p => p.x), 60, 780), y = scale(papers.map(p => p.y), 640, 60);
+  const x = scale(papers.map(p => p.x), 30, map.clientWidth - 30), y = scale(papers.map(p => p.y), map.clientHeight - 30, 30);
   return Object.fromEntries(papers.map(p => [p.name, { x: x(p.x), y: y(p.y) }]));
 }
 
 function drawMap() {
+  if (!map.clientWidth) return;   // the map is hidden
   map.replaceChildren();
   const at = place(data.papers);
   const clashes = l => judged(l.a, l.b)?.type === "disagrees";
@@ -125,7 +182,8 @@ function drawMap() {
     const state = p.name === chosen ? "on" : chosen && !near.has(p.name) ? "faded" : "";
     const dot = draw("g", { class: state, tabindex: 0, role: "button", "aria-label": p.name }, map);
     draw("circle", { cx: at[p.name].x, cy: at[p.name].y, r: 9 }, dot);
-    draw("text", { x: at[p.name].x + 14, y: at[p.name].y + 5 }, dot).textContent = short(p.name);
+    const left = at[p.name].x > map.clientWidth / 2;   // keep names inside the map
+    draw("text", { x: at[p.name].x + (left ? -14 : 14), y: at[p.name].y + 5, "text-anchor": left ? "end" : "start" }, dot).textContent = short(p.name);
     dot.onclick = event => { event.stopPropagation(); choose(p.name); };
     dot.onkeydown = event => { if (event.key === "Enter") choose(p.name); };
   }
@@ -171,41 +229,166 @@ function choose(name) {
   }
 }
 
-const form = document.getElementById("ask"), button = form.querySelector("button");
+// ---------- Chats ----------
+
+const HINT = "Follow-up questions work. The assistant sees the last 3 questions and answers of this chat.";
+const chatView = document.getElementById("chat"), mapView = document.getElementById("mapview");
+const messages = document.getElementById("messages"), note = document.getElementById("note");
+const form = document.getElementById("ask"), box = document.getElementById("question"), send = document.getElementById("send");
+
+// Chats are kept in this browser. Each one is a list of {question, answer}.
+const chats = JSON.parse(localStorage.getItem("chats") || "[]");
+let current = null;   // the open chat, or null for a new one
+let live = null;      // steps and text of the answer being written now
+
+function saveChats() {
+  const finished = chats.map(chat => chat.filter(m => m.answer)).filter(chat => chat.length);
+  localStorage.setItem("chats", JSON.stringify(finished));
+}
+
+function show(view) {
+  chatView.hidden = view !== chatView;
+  mapView.hidden = view !== mapView;
+  document.getElementById("showmap").setAttribute("aria-current", view === mapView);
+  openMenu(false);
+  drawChats();
+}
+
+function drawChats() {
+  const list = document.getElementById("chats");
+  list.replaceChildren();
+  for (const chat of chats) {
+    const item = write("button", chat[0].question, list);
+    item.setAttribute("aria-current", chat === current && !chatView.hidden);
+    item.onclick = () => openChat(chat);
+  }
+}
+
+function openChat(chat) {
+  current = chat;
+  note.textContent = HINT;
+  drawMessages();
+  show(chatView);
+  messages.lastChild?.scrollIntoView();
+  box.focus();
+}
+
+function drawMessages() {
+  messages.replaceChildren();
+  chatView.classList.toggle("new", !current);
+  for (const m of current || []) {
+    const item = write("article", "", messages);
+    write("p", m.question, item).className = "question";
+    const answer = write("p", "", item);
+    if (m.answer) {
+      answer.className = "answer";
+      writeCited(m.answer, answer);
+    } else {
+      drawLive(answer);
+    }
+  }
+}
+
+async function* readLines(body) {
+  // The server sends one line of JSON for each event. A piece from the network can end in the middle of a line.
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const lines = (rest + value).split("\n");
+    rest = lines.pop();
+    for (const line of lines) yield JSON.parse(line);
+  }
+}
+
+function drawLive(answer) {
+  // While the assistant works: its steps so far, then the answer as it is written.
+  answer.className = live.text ? "answer" : "";
+  answer.textContent = live.text ? "" : ["Reading the question", ...live.steps].map(step => step + "...").join("\n");
+  if (live.text) writeCited(live.text, answer);
+}
+
+function drawPiece(chat) {
+  if (current !== chat || chatView.hidden) return;
+  const atEnd = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
+  drawLive(messages.lastChild.lastChild);
+  if (atEnd) messages.scrollTop = messages.scrollHeight;   // follow the text, unless the user scrolled up
+}
+
 form.onsubmit = async event => {
   event.preventDefault();   // stay on this page
-  const question = document.getElementById("question").value;
-  button.disabled = true;
-  button.textContent = "Reading your papers...";
-  let answer;
+  const message = { question: box.value.trim() };
+  if (!message.question || send.disabled) return;
+  if (!current) chats.unshift(current = []);
+  const chat = current;     // the user may open another chat while this one waits
+  const earlier = chat.slice(-3);   // the last 3 questions and answers, so "it" makes sense
+  chat.push(message);
+  box.value = "";
+  send.disabled = true;
+  live = { steps: [], text: "" };
+  openChat(chat);
+  let problem = "";
   try {
     const reply = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question: message.question, earlier }),
     });
-    answer = (await reply.json()).answer;
+    for await (const piece of readLines(reply.body)) {
+      if (piece.step) live.steps.push(piece.step);
+      if (piece.text) live.text = piece.text;
+      if (piece.answer) message.answer = piece.answer;
+      else drawPiece(chat);
+    }
+    if (!message.answer) throw new Error("The answer was cut off");
+    saveChats();
   } catch {
-    answer = "No reply from the server. Is it still running?";
+    problem = "No reply from the server. Is it still running?";
+    chat.pop();
+    if (!chat.length) {
+      chats.splice(chats.indexOf(chat), 1);
+      if (current === chat) current = null;
+    }
+    box.value ||= message.question;   // give the question back, to try again
   }
-  button.disabled = false;
-  button.textContent = "Ask";
-  chosen = null;
-  drawMap();
-  info.replaceChildren();
-  write("h1", question);
-  const box = write("p", "");
-  box.className = "answer";
-  writeCited(answer, box);
+  send.disabled = false;
+  drawChats();
+  if (current === chat || problem) {
+    const place = messages.scrollTop;   // don't move the page under the reader
+    drawMessages();
+    if (live.text) messages.scrollTop = place;
+    else messages.lastChild?.scrollIntoView();   // a saved answer arrives all at once
+  }
+  if (problem) note.textContent = problem;
 };
 
+box.onkeydown = event => {
+  // Enter sends, Shift+Enter starts a new line. The other two checks are for typing in Japanese, Chinese and so on.
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  form.requestSubmit();
+};
+
+function openMenu(open) {
+  document.body.classList.toggle("menu", open);
+  document.getElementById("menu").setAttribute("aria-expanded", open);
+}
+document.getElementById("menu").onclick = () => openMenu(!document.body.classList.contains("menu"));
+document.getElementById("new").onclick = () => openChat(null);
+document.getElementById("showmap").onclick = () => show(mapView);
+
+// ---------- Map, papers and models ----------
+
 map.onclick = () => choose(null);
+new ResizeObserver(() => data && drawMap()).observe(map);
 const file = document.getElementById("file");
 file.onchange = async () => {
   const pdf = file.files[0];
   const name = pdf && prompt("Short name for this paper, used in citations:", pdf.name.replace(/\.pdf$/i, ""));
   if (!name) return file.value = "";
   file.disabled = true;
+  show(mapView);
   info.replaceChildren();
   write("h1", "Adding " + name);
   write("p", "This takes a minute or two and uses about 2 model calls.");
@@ -253,6 +436,6 @@ async function loadMap(name) {
   data = await (await fetch("/map")).json();
   choose(name);
 }
-loadMap(null);
+loadMap(null).finally(() => openChat(null));
 </script>
 </html>

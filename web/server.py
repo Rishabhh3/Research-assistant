@@ -1,10 +1,12 @@
 import re
 from pathlib import Path
 from typing import Annotated
-
+import json
+from queue import Queue
+from threading import Thread
 
 from fastapi import Body, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from harness.agent import run_agent
@@ -20,6 +22,7 @@ app = FastAPI()
 
 class Question(BaseModel):
     question: str
+    earlier: list[dict[str, str]] = []  # questions and answers from the same chat
 
 
 @app.get("/")
@@ -47,14 +50,20 @@ def set_models(models: Models):
 def paper_map():
     return build_map()
 
-
 @app.post("/ask")
 def ask(q: Question):
-    try:
-        return run_agent(q.question, use_graph=True)
-    except Exception as error:
-        return {"answer": f"Something went wrong: {error}", "found": None}
+    events = Queue()
 
+    def work():
+        try:
+            events.put(run_agent(q.question, use_graph=True, tell=events.put, earlier=q.earlier))
+        except Exception as error:
+            events.put({"answer": f"Something went wrong: {error}", "found": None})
+        events.put(None)  # the end
+
+    Thread(target=work, daemon=True).start()
+    lines = (json.dumps(event) + "\n" for event in iter(events.get, None))
+    return StreamingResponse(lines, media_type="application/x-ndjson")
 
 @app.post("/add")
 def add(name: str, pdf: Annotated[bytes, Body()], content_type: Annotated[str, Header()]):
