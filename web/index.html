@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Map of my papers</title>
+<style>
+  :root { color-scheme: light dark; --page: #fff; --ink: #191919; --soft: #666; --line: #c4c4c4; --mark: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #555; --mark: #338ced; }
+  }
+  body { margin: 0; height: 100vh; display: flex; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  svg { flex: 1; min-width: 0; }
+  aside { width: 340px; padding: 20px; overflow-y: auto; border-left: 1px solid var(--line); overflow-wrap: anywhere; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 15px; margin: 20px 0 4px; }
+  p, li { color: var(--soft); margin: 4px 0; }
+  ul { padding-left: 18px; }
+  line { stroke: var(--line); }
+  line.on { stroke: var(--mark); }
+  g { cursor: pointer; outline: none; }
+  circle { fill: var(--mark); stroke: var(--page); stroke-width: 2; }
+  g.on circle, g:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
+  g.faded { opacity: 0.3; }
+  text { fill: var(--ink); font-size: 13px; paint-order: stroke; stroke: var(--page); stroke-width: 4; }
+</style>
+<svg id="map" viewBox="0 0 1000 700"></svg>
+<aside id="info"></aside>
+
+<script>
+const map = document.getElementById("map"), info = document.getElementById("info");
+const short = name => name.replaceAll("_", " ").replace(/^(.{26}).{3,}$/, "$1...");
+const linksOf = name => data.links.filter(l => l.a === name || l.b === name);
+let data, chosen = null;
+
+function draw(tag, attributes, parent) {
+  const item = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const key in attributes) item.setAttribute(key, attributes[key]);
+  return parent.appendChild(item);
+}
+
+function write(tag, text, parent = info) {
+  const item = document.createElement(tag);
+  item.textContent = text;   // plain text only, so nothing inside a paper can run as code
+  return parent.appendChild(item);
+}
+
+function place(papers) {
+  // Stretch the positions to fill the drawing area.
+  const scale = (values, from, to) => {
+    const low = Math.min(...values), high = Math.max(...values);
+    return v => from + (v - low) / (high - low || 1) * (to - from);
+  };
+  const x = scale(papers.map(p => p.x), 60, 780), y = scale(papers.map(p => p.y), 640, 60);
+  return Object.fromEntries(papers.map(p => [p.name, { x: x(p.x), y: y(p.y) }]));
+}
+
+function drawMap() {
+  map.replaceChildren();
+  const at = place(data.papers);
+  const lines = chosen ? linksOf(chosen) : data.links.slice(0, 15);
+  for (const l of lines) {
+    draw("line", { x1: at[l.a].x, y1: at[l.a].y, x2: at[l.b].x, y2: at[l.b].y,
+                   "stroke-width": Math.min(1 + l.strength / 2, 7), class: chosen ? "on" : "" }, map);
+  }
+  const near = new Set(lines.flatMap(l => [l.a, l.b]));
+  for (const p of data.papers) {
+    const state = p.name === chosen ? "on" : chosen && !near.has(p.name) ? "faded" : "";
+    const dot = draw("g", { class: state, tabindex: 0, role: "button", "aria-label": p.name }, map);
+    draw("circle", { cx: at[p.name].x, cy: at[p.name].y, r: 9 }, dot);
+    draw("text", { x: at[p.name].x + 14, y: at[p.name].y + 5 }, dot).textContent = short(p.name);
+    dot.onclick = event => { event.stopPropagation(); choose(p.name); };
+    dot.onkeydown = event => { if (event.key === "Enter") choose(p.name); };
+  }
+}
+
+function choose(name) {
+  chosen = name;
+  drawMap();
+  info.replaceChildren();
+  if (!name) {
+    write("h1", "Map of my papers");
+    write("p", `${data.papers.length} papers. Dots close together are about similar things.`);
+    write("p", "Lines join papers that share something in the graph. The 15 strongest are shown.");
+    write("p", "Click a paper to see why it is related to the others.");
+    return;
+  }
+  write("h1", name.replaceAll("_", " "));
+  write("p", "Closest in meaning: " + data.papers.find(p => p.name === name).closest.map(short).join(", "));
+  for (const l of linksOf(name).slice(0, 6)) {
+    const other = l.a === name ? l.b : l.a, [mine, theirs] = l.a === name ? [0, 1] : [1, 0];
+    write("h2", short(other));
+    const list = write("ul", "");
+    for (const s of l.shared.slice(0, 5)) {
+      write("li", `${s.thing} (page ${s.pages[mine]} here, page ${s.pages[theirs]} there)`, list);
+    }
+  }
+}
+
+map.onclick = () => choose(null);
+fetch("/map").then(reply => reply.json()).then(result => { data = result; choose(null); });
+</script>
+</html>
