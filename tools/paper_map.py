@@ -11,7 +11,7 @@ DULL = {"capacity", "bandwidth", "latency", "throughput", "inference", "yield", 
         "endurance", "cost", "performance", "memory", "gpu", "cpu", "dram", "hbm", "ssd"}
 
 def load(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    return json.loads(Path(path).read_text(encoding="utf-8")) if Path(path).exists() else []
 
 
 def paper_vectors(chunks, vectors):
@@ -27,7 +27,9 @@ def paper_vectors(chunks, vectors):
 def squeeze_to_2d(rows):
     centred = rows - rows.mean(axis=0)
     u, s, _ = np.linalg.svd(centred, full_matrices=False)  # this is PCA
-    return u[:, :2] * s[:2]
+    points = np.zeros((len(rows), 2))
+    points[:, :len(s)] = (u * s)[:, :2]  # a single paper has only one direction
+    return points
 
 
 def find_links(names, facts):
@@ -54,10 +56,13 @@ def find_links(names, facts):
 
 
 def build_map():
-    names, rows = paper_vectors(load("index/chunks.json"), np.load("index/vectors.npy"))
+    chunks = load("index/chunks.json")
+    if not chunks:
+        return {"papers": [], "links": [], "relations": []}
+    names, rows = paper_vectors(chunks, np.load("index/vectors.npy"))
     points = squeeze_to_2d(rows)
     special = rows - rows.mean(axis=0)  # what makes each paper different from the average one
-    special /= np.linalg.norm(special, axis=1, keepdims=True)
+    special /= np.linalg.norm(special, axis=1, keepdims=True) + 1e-9  # never divide by zero
     similar = special @ special.T
 
     papers = []

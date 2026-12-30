@@ -96,3 +96,16 @@ def add(name: str, pdf: Annotated[bytes, Body()], content_type: Annotated[str, H
     except Exception as error:
         return {"name": name, "error": f"Added, but not compared with other papers: {error}"}
     return {"name": name}
+
+for folder in ("papers", "index"):
+    Path(folder).mkdir(exist_ok=True)  # a new user has neither yet
+
+
+@app.get("/graph.js")
+def graph_code():
+    return FileResponse("web/graph.js")
+
+
+@app.get("/graph")
+def graph():
+    return load(GRAPH)

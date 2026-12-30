@@ -52,14 +52,24 @@
   .new #hello { display: block; font-size: 28px; font-weight: 500; text-align: center; margin: 0 20px 24px; }
 
   /* The map */
-  #mapview { flex: 1; min-width: 0; display: flex; }
+  #mapview, #graphview { flex: 1; min-width: 0; display: flex; }
   svg { flex: 1; min-width: 0; }
-  #info { width: 340px; box-sizing: border-box; padding: 20px; overflow-y: auto; border-left: 1px solid var(--line); overflow-wrap: anywhere; font-size: 15px; }
+  #info, #details { width: 340px; box-sizing: border-box; padding: 20px; overflow-y: auto; border-left: 1px solid var(--line); overflow-wrap: anywhere; font-size: 15px; }
   line { stroke: var(--line); }
   line.on { stroke: var(--mark); }
   line.clash { stroke: var(--clash); stroke-dasharray: 8 5; }
   .type { color: var(--ink); font-weight: 600; }
   .quote { font-size: 13px; font-style: italic; }
+  #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  #tools > * { box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
+  #find { flex: 1; min-width: 140px; max-width: 300px; color: inherit; font: inherit; }
+  #only { max-width: 200px; }
+  #graph { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  #graph line { vector-effect: non-scaling-stroke; }
+  #graph .faded { opacity: 0.12; }
+  #graph .paper circle { fill: var(--clash); }
+  #details li button { display: inline; text-align: left; padding: 0; border: 0; background: none; color: var(--link); }
   g { cursor: pointer; outline: none; }
   circle { fill: var(--mark); stroke: var(--page); stroke-width: 2; }
   g.on circle, g:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
@@ -71,15 +81,16 @@
     #menu { display: block; align-self: start; margin: 8px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: none; }
     nav { display: none; width: 100%; max-height: 70dvh; }
     .menu nav { display: flex; }
-    #chat, #mapview { min-height: 0; }
-    #mapview { flex-direction: column; }
-    #info { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
+    #chat, #mapview, #graphview, #stage { min-height: 0; }
+    #mapview, #graphview { flex-direction: column; }
+    #info, #details { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
   }
 </style>
 <button id="menu" aria-expanded="false">Menu</button>
 <nav>
   <button id="new">+ New chat</button>
   <button id="showmap">Map of my papers</button>
+  <button id="showgraph">Knowledge graph</button>
   <h2>Chats</h2>
   <div id="chats"></div>
   <div id="settings">
@@ -111,6 +122,20 @@
 <section id="mapview" aria-label="Map of my papers" hidden>
   <svg id="map"></svg>
   <div id="info"></div>
+</section>
+<section id="graphview" aria-label="Knowledge graph" hidden>
+  <div id="stage">
+    <div id="tools">
+      <input id="find" type="search" list="names" placeholder="Find a name, such as H3" aria-label="Find a name">
+      <datalist id="names"></datalist>
+      <select id="only" aria-label="Show facts from"><option value="">All papers</option></select>
+      <button id="further" aria-label="Zoom out">&minus;</button>
+      <button id="closer" aria-label="Zoom in">+</button>
+      <button id="fit">Show all</button>
+    </div>
+    <svg id="graph"></svg>
+  </div>
+  <div id="details"></div>
 </section>
 
 <script>
@@ -197,7 +222,8 @@ function choose(name) {
   info.replaceChildren();
   if (!name) {
     write("h1", "Map of my papers");
-    write("p", `${data.papers.length} papers. Dots close together are about similar things.`);
+    if (!data.papers.length) return write("p", "No papers yet. Add one on the left.");
+    write("p", `${data.papers.length} paper${data.papers.length === 1 ? "" : "s"}. Dots close together are about similar things.`);
     write("p", "Lines join papers that share something in the graph. The 15 strongest are shown.");
     write("p", "Orange dashed lines join papers that disagree, in Claude's judgement.");
     write("p", "Click a paper to see why it is related to the others.");
@@ -234,7 +260,7 @@ function choose(name) {
 // ---------- Chats ----------
 
 const HINT = "Follow-up questions work. The assistant uses this whole chat to understand them.";
-const chatView = document.getElementById("chat"), mapView = document.getElementById("mapview");
+const chatView = document.getElementById("chat"), mapView = document.getElementById("mapview"), graphView = document.getElementById("graphview");
 const messages = document.getElementById("messages"), note = document.getElementById("note");
 const form = document.getElementById("ask"), box = document.getElementById("question"), send = document.getElementById("send");
 
@@ -251,7 +277,9 @@ function saveChats() {
 function show(view) {
   chatView.hidden = view !== chatView;
   mapView.hidden = view !== mapView;
+  graphView.hidden = view !== graphView;
   document.getElementById("showmap").setAttribute("aria-current", view === mapView);
+  document.getElementById("showgraph").setAttribute("aria-current", view === graphView);
   openMenu(false);
   drawChats();
 }
@@ -268,7 +296,7 @@ function drawChats() {
 
 function openChat(chat) {
   current = chat;
-  note.textContent = HINT;
+  note.textContent = data?.papers.length ? HINT : "Add your first paper on the left, then ask about it.";
   drawMessages();
   show(chatView);
   messages.lastChild?.scrollIntoView();
@@ -442,4 +470,5 @@ async function loadMap(name) {
 }
 loadMap(null).finally(() => openChat(null));
 </script>
+<script src="/graph.js"></script>
 </html>
