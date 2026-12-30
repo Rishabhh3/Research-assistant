@@ -66,14 +66,6 @@ def run_tool(reply, tell):
     return f"\n\nYou searched for: {reply['question']}\nSearch results:\n{show_results(results)}"
 
 
-def show_earlier(earlier):
-    if not earlier:
-        return ""
-    chat = "\n\n".join(f"Q: {m['question']}\nA: {m['answer']}" for m in earlier[-3:])  # only the last 3
-    return ("Earlier in this chat:\n" + chat + "\n\nUse the earlier chat only to understand what the new question means, "
-            "such as what \"it\" is. It is not a source. Search the papers again for every fact.\n\n")
-
-
 def run_agent(question, use_graph=False, tell=lambda event: None):
     system = SYSTEM + GRAPH_TOOL if use_graph else SYSTEM
     history = f"Question: {question}"
