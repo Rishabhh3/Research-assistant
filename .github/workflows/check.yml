@@ -1,0 +1,36 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read  # it can read the code and nothing else
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt pytest
+
+      - name: Run the tests
+        run: python -m pytest
+
+      - name: Start the web page
+        run: |
+          python -m uvicorn web.server:app --port 8000 &
+          for path in "" map graph graph.js models; do
+            curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused "http://127.0.0.1:8000/$path"
+          done
+          kill $!
